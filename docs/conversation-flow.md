@@ -30,6 +30,10 @@ Five questions, short, one at a time. Any of them can be interrupted by an emerg
 
 When the provider replies to a patient from her own WhatsApp (coexistence echoes, field
 `smb_message_echoes`), the bot pauses that contact for 24 hours: no replies, no questions, no nudging.
+
+When the number is registered for the API without coexistence, she has no WhatsApp app on it, so the same
+pause is triggered by her own command: `رد <id> <text>` sends her words to that patient and pauses the bot on
+that contact for 24 hours.
 Emergencies still alert her and still tell the patient to call 123.
 
 Global switch: "إيقاف" pauses every contact, "تشغيل" resumes. Operator commands:
