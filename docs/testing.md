@@ -18,6 +18,13 @@ npm run typecheck
 
 The flow is pure, which is why the whole dialogue is testable in milliseconds.
 
+## Webhook signature
+
+`test/whatsapp.test.ts` signs a payload the way Meta does and asserts that the correct signature passes
+while a tampered body, another secret's signature, a missing header and a missing app secret are all
+rejected. The deployed worker is checked separately: an unsigned POST answers `401` once `APP_SECRET` is
+set, and `503` before that.
+
 ## Dry run against the deployed worker
 
 Before the Meta app exists, the deployed handler can be driven with `POST /dev/simulate` (see

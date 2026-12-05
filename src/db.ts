@@ -79,6 +79,16 @@ export async function muteNumber(db: D1Database, number: string, reason = ''): P
     .run();
 }
 
+/** Delete everything stored about one number. Used by the provider and by the patient's own request. */
+export async function deleteNumber(db: D1Database, waId: string): Promise<void> {
+  await db.batch([
+    db.prepare('DELETE FROM sessions WHERE wa_id = ?').bind(waId),
+    db.prepare('DELETE FROM requests WHERE wa_id = ?').bind(waId),
+    db.prepare('DELETE FROM message_log WHERE wa_id = ?').bind(waId),
+    db.prepare('DELETE FROM emergencies WHERE wa_id = ?').bind(waId),
+  ]);
+}
+
 export async function createRequest(db: D1Database, waId: string, data: RequestData): Promise<number> {
   const now = Date.now();
   const res = await db

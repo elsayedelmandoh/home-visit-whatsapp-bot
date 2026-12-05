@@ -11,7 +11,7 @@ how long.
 | `requests` | service, area, address, phone, wanted time, status | the visit request itself |
 | `muted_numbers` | numbers the bot must ignore | family and friends stay unanswered |
 | `settings` | provider config, the pause switch, last provider message time | configuration, not patient data |
-| `message_log` | text of messages, both directions, capped at 1000 chars | debugging and disputes |
+| `message_log` | metadata only by default (`[text 42]`), not the patient's words; `LOG_BODIES=full` keeps the text | debugging |
 | `emergencies` | number, text, timestamps | the 3-minute escalation |
 
 Not stored: photos, documents, voice notes, location pins. A photo is acknowledged in the conversation
@@ -29,19 +29,29 @@ holder. The Meta side sees the messages as any business number does.
 
 ## Retention
 
-There is no automatic deletion yet. For the pilot, the rule is: clear `message_log` monthly, keep
-`requests` while they are useful for the provider's records, and delete a patient's rows on request.
-A `DELETE` by number is enough because every table is keyed on `wa_id`:
+Automatic, in the cron sweep (`purgeOldData`), every 10 minutes:
 
-```sql
-DELETE FROM sessions WHERE wa_id = ?;
-DELETE FROM requests WHERE wa_id = ?;
-DELETE FROM message_log WHERE wa_id = ?;
-```
+| table | default | change with |
+|---|---|---|
+| `message_log` | 30 days | `RETENTION_DAYS_LOG` |
+| `emergencies` | 90 days | `RETENTION_DAYS_EMERGENCY` |
+| `requests` (confirmed or cancelled) | 365 days | `RETENTION_DAYS_REQUEST` |
+
+Sessions are removed when the flow finishes, when the patient asks, or by the provider's delete command.
+
+## Deletion
+
+- Patient: writes "امسح بياناتي" -> every row keyed on their number is deleted, and the bot confirms it.
+- Provider: writes "امسح <number>" -> the same, from her side.
+- Operator: `DELETE FROM ... WHERE wa_id = ?` per table, or `db.deleteNumber` in code.
+
+Every table is keyed on `wa_id`, so one delete per table removes everything about a person.
 
 ## Rules the code enforces
 
-- No medical advice and no diagnosis in any reply.
+- The webhook only accepts payloads signed with the app secret; with no secret configured it accepts
+  nothing (see `docs/production-checklist.md`).
+- No medical advice, no diagnosis, no claim that a case is safe, in any reply.
 - No price and no confirmation invented by the bot.
 - Muted numbers get no reply at all, not even a greeting.
 - The provider's own number is treated as an operator, never as a patient.
@@ -52,3 +62,6 @@ DELETE FROM message_log WHERE wa_id = ?;
 2. Decide the retention rule with her and write it down.
 3. Turn on the LLM layer only if the data-processing terms of that provider are acceptable; the bot works
    without it.
+
+`docs/production-checklist.md` is the gate: the bot stays on the test number with synthetic cases until
+every line there is cleared and the client signs off.

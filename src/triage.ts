@@ -49,6 +49,14 @@ export function sameNumber(a: string, b: string): boolean {
   return na.slice(-len) === nb.slice(-len);
 }
 
+const DELETE_HINTS = ['امسح بياناتي', 'احذف بياناتي', 'امسحوا بياناتي', 'احذفوا بياناتي', 'مسح بياناتي', 'امسحي بياناتي'];
+
+/** A patient asking for their own data to be deleted. */
+export function isDeleteRequest(raw: string): boolean {
+  const text = normalizeArabic(raw);
+  return DELETE_HINTS.some((hint) => text.includes(normalizeArabic(hint)));
+}
+
 /**
  * Emergency phrases. Kept as stems where Arabic conjugation varies, so
  * "مش قادر يتنفس" and "مش قادرة تتنفس" both hit.

@@ -75,14 +75,15 @@ export function safeEqual(a: string, b: string): boolean {
 
 /**
  * Meta signs the raw body with the app secret (X-Hub-Signature-256).
- * Returns true when no secret is configured, so local testing works.
+ * Fails closed: with no app secret configured nothing is accepted, because an
+ * open webhook lets anyone who finds the URL inject messages.
  */
 export async function verifySignature(
   appSecret: string | undefined,
   rawBody: string,
   header: string | null,
 ): Promise<boolean> {
-  if (!appSecret) return true;
+  if (!appSecret) return false;
   if (!header || !header.startsWith('sha256=')) return false;
   const key = await crypto.subtle.importKey(
     'raw',
