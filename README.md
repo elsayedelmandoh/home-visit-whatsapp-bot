@@ -96,24 +96,45 @@ src/
   whatsapp.ts   Cloud API client + webhook signature check
   alerts.ts     provider alert channels
   llm.ts        optional Groq classification
+  sim.ts        dry-run endpoint helpers (try the flow with no WhatsApp number)
 migrations/     D1 schema
 test/           unit tests (vitest)
 docs/           architecture, flow, triage, configuration, deployment, privacy
 ```
 
+## Try it without WhatsApp
+
+The Meta app and the test number are not needed to see the bot work. With a `SIM_KEY` secret set on the
+worker, `POST /dev/simulate` runs the same handler the webhook runs and returns the replies instead of
+sending them, so the conversation, the saved request, the emergency path and the provider alert can all be
+checked against the real deployed database.
+
+```bash
+curl -s https://home-visit-bot.<subdomain>.workers.dev/dev/simulate \
+  -H "x-sim-key: $SIM_KEY" -H 'content-type: application/json' \
+  -d '{"from":"+201000000001","text":"مساء الخير عايزة حقنة لبابا بكرة"}'
+```
+
+`/dev/reset` deletes the rows a dry run created. Both routes answer `404` unless the key is set and sent.
+See [docs/simulator.md](docs/simulator.md).
+
 ## Tests
 
 ```bash
 npm install
-npm test          # 25 unit tests: triage, area matching, phone matching, the whole flow
+npm test          # 32 unit tests: triage, area matching, phone matching, the whole flow, the dry-run guard
 npm run typecheck
 ```
 
 ## Status
 
-Pilot build. Working: the flow, triage, request capture, alerts, mute list, human takeover, D1 schema,
-tests. Not done yet: live deployment, the Meta app and test number, the provider's real numbers and
-copy, the trust page, and the reminder switch-on.
+Pilot build, deployed and running.
+
+- Live: Cloudflare Worker `home-visit-bot` on the free plan with a D1 database, HTTPS, health check,
+  the 10-minute cron sweep, and the dry-run endpoint for testing without WhatsApp.
+- Tested: 32 unit tests plus typecheck in CI, and a full dry-run conversation against the deployed worker.
+- Not done yet: the Meta app and the WhatsApp test number (needs the account owner's login), the number
+  decision, the provider's remaining answers, and the trust page.
 
 ## Licence
 
