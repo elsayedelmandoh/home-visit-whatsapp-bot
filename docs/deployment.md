@@ -67,6 +67,27 @@ Two honest options:
 - **Coexistence on her number.** One place for everything, but it needs a partner account, a move from
   WhatsApp to the WhatsApp Business app (take a chat backup first), and it unlinks her companion devices.
 
+### Business verification
+
+The client's WhatsApp account is not verified today, which settles the coexistence question for the pilot:
+coexistence needs a partner account anyway, so the pilot runs on the self-serve path, on a dedicated number.
+
+Verification is not a switch we can flip. It is done by the business itself, from Meta Business Suite /
+Security Center, with its own documents, and it takes days. What it gates, per Meta's current
+[messaging limits doc](https://developers.facebook.com/docs/whatsapp/messaging-limits):
+
+- messaging limits are the number of unique users a business can reach in a rolling 24 hours *outside* the
+  customer service window, set at the business portfolio level;
+- a new portfolio starts at 250, and one of the paths to 2,000 is verifying the business (the others are a
+  partner verifying it, or 2,000 delivered template messages with good quality); automatic scaling can go
+  higher from there;
+- messages a patient starts, and our free-form replies inside the 24-hour window, are not what the limit
+  counts. The traffic that can hit it is an alert sent to the provider when her window is closed.
+
+So for this pilot 250 is far above the volume, and going live does not depend on her verification. What
+depends on it is headroom later, and any partner-only feature. Treat verification as her task, on her
+timeline, and say so in the sign-off.
+
 Development and testing happen on the test number, so this decision never blocks the build.
 
 ## 6. Smoke test
