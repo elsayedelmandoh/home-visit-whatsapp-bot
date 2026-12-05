@@ -4,7 +4,7 @@ The bot stays on Meta's test number, with synthetic cases only, until every line
 "Cleared" means the item is implemented, verified in the deployed worker, and, where it touches a patient
 or the client, approved by the client. Nothing goes live on a real number before he signs the list.
 
-Status at the last update: 6 of 9 cleared, 3 waiting on the client.
+Status at the last update: 6 of 10 cleared, 4 waiting on the client or on Meta.
 
 | # | Gate | Status | Evidence |
 |---|---|---|---|
@@ -15,7 +15,8 @@ Status at the last update: 6 of 9 cleared, 3 waiting on the client.
 | 5 | Explicit: no triage, no diagnosis, no medical advice | Cleared in code, limitation needs the client's acknowledgement | `src/messages.ts` `emergencyPatient`, "What the bot is not" below |
 | 6 | Retention and deletion defined | Cleared | `purgeOldData`, patient `امسح بياناتي`, provider `امسح <رقم>` |
 | 7 | Client approves routing, storage, and any public photo or qualification | **Waiting on the client** | sign-off block below |
-| 8 | Business verification, done by the client | **Waiting on the client** (not a blocker to start; it caps the messaging limit) | `docs/deployment.md`, Meta messaging-limits doc |
+| 8 | Business verification, done by the client | **Waiting on the client** - her task, her timeline; until she does it the account sits at the 250 unique-users limit | `docs/deployment.md`, Meta messaging-limits doc |
+| 8b | An alert reaches the provider even when her own 24-hour window is closed | **Waiting on the Meta app** (approved utility template) or his Telegram token | `src/alerts.ts`, `/health` `alerts.independent_of_window` |
 | 9 | Live number only after 1-8 | **In force** | test number only |
 
 ## 1. Signature validation
@@ -136,6 +137,20 @@ What it does and does not gate, as Meta documents it today:
 Patients start the conversation, so the bot's replies sit inside the 24-hour customer service window and are
 not what the limit counts. The alert sent to the provider while her window is closed is the traffic that can.
 
+## 8b. Alerts must not depend on her writing first
+
+`src/alerts.ts` tries, in order: free-form WhatsApp while her own 24-hour window is open, then an approved
+utility template, then Telegram. The first is free but only exists if she has written to the bot recently, so
+the guarantee comes from one of the other two:
+
+- **utility template**: created in the Meta app, approved by Meta, name put in `ALERT_TEMPLATE_NAME`. Costs a
+  little per message outside the window and counts against the messaging limit, which is what the limit is for.
+- **Telegram**: a bot token and her chat id in `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`. Free, no window, no
+  limit, and works today.
+
+`GET /health` reports `alerts.independent_of_window`; it must be `true` before go-live, and a first real
+emergency alert should be watched end to end on the test number.
+
 ## 9. How to verify the live worker
 
 ```bash
@@ -169,5 +184,6 @@ Privacy wording:   [ ]
 Emergency wording: [ ]
 Trust page:        [ ]
 Mute list:         [ ]
-Business verification (her side, her timeline): [ ]
+Business verification: her own task, from her side (Meta Business Suite), her timeline.
+Until she does it the account stays at the 250 unique-users limit. Acknowledged: [ ]
 ```

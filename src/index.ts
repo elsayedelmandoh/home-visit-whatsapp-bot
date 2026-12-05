@@ -101,7 +101,15 @@ export default {
       } catch {
         dbOk = false;
       }
-      const body = { ok: dbOk, db: dbOk, bot: env.BOT_NAME ?? 'home-visit-bot' };
+      // Alert channels, so it is obvious before go-live whether an alert can reach
+      // the provider when her own 24-hour window is closed.
+      const alerts = {
+        provider_number: Boolean(env.PROVIDER_WA_ID),
+        template: Boolean(env.ALERT_TEMPLATE_NAME),
+        telegram: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
+        independent_of_window: Boolean(env.ALERT_TEMPLATE_NAME || (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID)),
+      };
+      const body = { ok: dbOk, db: dbOk, bot: env.BOT_NAME ?? 'home-visit-bot', alerts };
       return new Response(JSON.stringify(body), { status: dbOk ? 200 : 503, headers: JSON_HEADERS });
     }
 
