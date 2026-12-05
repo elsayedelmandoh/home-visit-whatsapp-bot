@@ -11,12 +11,15 @@ import * as db from './db';
 import { newSession, step, type Session } from './flow';
 import { llmTriage } from './llm';
 import { messages } from './messages';
+import { json as jsonResponse, parseSim, resetNumber, simAllowed, type Sink } from './sim';
 import { keywordTriage, sameNumber } from './triage';
 import { markRead, sendText, verifySignature } from './whatsapp';
 
 export interface Env extends AlertEnv {
   DB: D1Database;
   VERIFY_TOKEN: string;
+  /** Turns on the dry-run endpoint. Unset it to make the route disappear. */
+  SIM_KEY?: string;
   BOT_NAME?: string;
   REMINDERS_ENABLED?: string;
   GROQ_MODEL?: string;
@@ -54,6 +57,32 @@ export default {
       }
       ctx.waitUntil(handleWebhook(env, payload));
       return new Response('ok', { status: 200 });
+    }
+
+    // Dry run: the same handler the webhook runs, with the replies collected
+    // instead of sent. 404 unless SIM_KEY is set and presented.
+    if (request.method === 'POST' && (url.pathname === '/dev/simulate' || url.pathname === '/dev/reset')) {
+      if (!simAllowed(env, request)) return new Response('not found', { status: 404 });
+      const input = await parseSim(request);
+      if (!input) return jsonResponse({ error: 'from is required' }, 400);
+
+      if (url.pathname === '/dev/reset') {
+        await resetNumber(env.DB, input.from);
+        return jsonResponse({ reset: true, from: input.from });
+      }
+
+      if (!input.text) return jsonResponse({ error: 'text is required' }, 400);
+      const sink: Sink = { replies: [], alerts: [] };
+      await handleInbound(env, input.from, input.name, { type: 'text', text: { body: input.text } }, sink);
+      const session = await db.getSession(env.DB, input.from);
+      return jsonResponse({
+        from: input.from,
+        text: input.text,
+        state: session?.state ?? 'idle',
+        data: session?.data ?? {},
+        replies: sink.replies,
+        alerts: sink.alerts,
+      });
     }
 
     if (url.pathname === '/health') {
@@ -149,15 +178,32 @@ async function loadConfig(env: Env): Promise<ProviderConfig> {
   return mergeConfig(await db.getSetting(env.DB, 'provider_config'));
 }
 
-async function reply(env: Env, to: string, bodies: string[]): Promise<void> {
+async function reply(env: Env, to: string, bodies: string[], sink?: Sink): Promise<void> {
   for (const body of bodies) {
     if (!body.trim()) continue;
-    await sendText(env, to, body);
+    if (sink) sink.replies.push(body);
+    else await sendText(env, to, body);
     await db.logMessage(env.DB, to, 'out', body);
   }
 }
 
-async function handleInbound(env: Env, waId: string, contactName: string, message: WaMessage): Promise<void> {
+/** One place for provider alerts, so a dry run can capture them instead of sending. */
+async function alert(env: Env, text: string, waId: string, sink?: Sink): Promise<void> {
+  if (sink) {
+    sink.alerts.push(text);
+    await db.logMessage(env.DB, waId, 'alert', text);
+    return;
+  }
+  await alertProvider(env, env.DB, text, waId);
+}
+
+async function handleInbound(
+  env: Env,
+  waId: string,
+  contactName: string,
+  message: WaMessage,
+  sink?: Sink,
+): Promise<void> {
   const text = extractText(message);
   if (message.id) await markRead(env, message.id);
   await db.logMessage(env.DB, waId, 'in', text || `[${message.type ?? 'unknown'}]`);
@@ -165,7 +211,7 @@ async function handleInbound(env: Env, waId: string, contactName: string, messag
   // The provider talking to the bot is an operator, not a patient.
   if (env.PROVIDER_WA_ID && sameNumber(waId, env.PROVIDER_WA_ID)) {
     await db.setSetting(env.DB, 'provider_last_inbound_at', String(Date.now()));
-    await handleProviderCommand(env, text);
+    await handleProviderCommand(env, text, sink);
     return;
   }
 
@@ -181,7 +227,7 @@ async function handleInbound(env: Env, waId: string, contactName: string, messag
   // point of the pause is that a human is present, not that nobody is.
   const keyword = keywordTriage(text);
   if (keyword.emergency) {
-    await handleEmergency(env, config, waId, text, keyword.matched);
+    await handleEmergency(env, config, waId, text, keyword.matched, sink);
     if (!existing) await db.saveSession(env.DB, session);
     return;
   }
@@ -190,7 +236,7 @@ async function handleInbound(env: Env, waId: string, contactName: string, messag
   if (paused || globallyPaused) return;
 
   if (text === '[رسالة صوتية]') {
-    await reply(env, waId, ['معلش مش بقدر أسمع الرسائل الصوتية. اكتبلي طلبك كتابة وأنا أوصله على طول.']);
+    await reply(env, waId, ['معلش مش بقدر أسمع الرسائل الصوتية. اكتبلي طلبك كتابة وأنا أوصله على طول.'], sink);
     return;
   }
 
@@ -198,16 +244,16 @@ async function handleInbound(env: Env, waId: string, contactName: string, messag
   const out = step({ session, text, config, llmTriage: llm, isNewContact: !existing });
 
   await db.saveSession(env.DB, out.session);
-  await reply(env, waId, out.replies);
+  await reply(env, waId, out.replies, sink);
 
   if (out.alert?.kind === 'emergency') {
-    await handleEmergency(env, config, waId, text, out.alert.triage.matched);
+    await handleEmergency(env, config, waId, text, out.alert.triage.matched, sink);
     return;
   }
 
   if (out.request) {
     const id = await db.createRequest(env.DB, waId, { ...out.request, name: out.request.name ?? contactName });
-    await alertProvider(env, env.DB, messages.providerRequest(out.request, waId, id), waId);
+    await alert(env, messages.providerRequest(out.request, waId, id), waId, sink);
   }
 }
 
@@ -217,27 +263,28 @@ async function handleEmergency(
   waId: string,
   text: string,
   labels: string[],
+  sink?: Sink,
 ): Promise<void> {
-  await reply(env, waId, [messages.emergencyPatient(config)]);
-  await alertProvider(env, env.DB, messages.providerEmergency(waId, text, labels), waId);
+  await reply(env, waId, [messages.emergencyPatient(config)], sink);
+  await alert(env, messages.providerEmergency(waId, text, labels), waId, sink);
   await env.DB.prepare('INSERT INTO emergencies (wa_id, body, created_at) VALUES (?, ?, ?)')
     .bind(waId, text.slice(0, 1000), Date.now())
     .run();
 }
 
-async function handleProviderCommand(env: Env, text: string): Promise<void> {
+async function handleProviderCommand(env: Env, text: string, sink?: Sink): Promise<void> {
   const t = text.trim();
   const lower = t.toLowerCase();
   const provider = env.PROVIDER_WA_ID as string;
 
   if (lower.startsWith('ايقاف') || lower.startsWith('إيقاف')) {
     await db.setSetting(env.DB, 'bot_paused', '1');
-    await reply(env, provider, ['البوت اتوقف. هيفضل يبعتلك الطوارئ بس. اكتب "تشغيل" لما ترجع.']);
+    await reply(env, provider, ['البوت اتوقف. هيفضل يبعتلك الطوارئ بس. اكتب "تشغيل" لما ترجع.'], sink);
     return;
   }
   if (lower.startsWith('تشغيل')) {
     await db.setSetting(env.DB, 'bot_paused', '0');
-    await reply(env, provider, ['البوت رجع شغال ✅']);
+    await reply(env, provider, ['البوت رجع شغال ✅'], sink);
     return;
   }
   const confirm = /^تم\s+(\d+)\s*(.*)$/.exec(t);
@@ -245,22 +292,22 @@ async function handleProviderCommand(env: Env, text: string): Promise<void> {
     const id = Number(confirm[1]);
     const rest = (confirm[2] ?? '').trim();
     await db.setRequestStatus(env.DB, id, 'confirmed');
-    await reply(env, provider, [`الطلب #${id} اتأكد${rest ? ` (${rest})` : ''}.`]);
+    await reply(env, provider, [`الطلب #${id} اتأكد${rest ? ` (${rest})` : ''}.`], sink);
     return;
   }
   const cancel = /^الغاء\s+(\d+)$/.exec(t);
   if (cancel) {
     await db.setRequestStatus(env.DB, Number(cancel[1]), 'cancelled');
-    await reply(env, provider, [`الطلب #${cancel[1]} اتلغى.`]);
+    await reply(env, provider, [`الطلب #${cancel[1]} اتلغى.`], sink);
     return;
   }
   const block = /^حظر\s+(\+?[\d\s]+)$/.exec(t);
   if (block) {
     await db.muteNumber(env.DB, (block[1] ?? '').trim(), 'provider request');
-    await reply(env, provider, ['الرقم ده مش هيرد عليه البوت تاني.']);
+    await reply(env, provider, ['الرقم ده مش هيرد عليه البوت تاني.'], sink);
     return;
   }
-  await reply(env, provider, [messages.providerHelp()]);
+  await reply(env, provider, [messages.providerHelp()], sink);
 }
 
 /** Cron: reminder sweep plus escalation of unacknowledged emergencies. */

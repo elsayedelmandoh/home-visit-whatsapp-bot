@@ -8,3 +8,5 @@ GROQ_API_KEY=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 ALERT_TEMPLATE_NAME=
+# Enables the /dev/simulate dry-run endpoint locally. Leave empty to disable it.
+SIM_KEY=

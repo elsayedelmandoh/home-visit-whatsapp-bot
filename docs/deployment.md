@@ -58,6 +58,13 @@ curl "https://home-visit-bot.<account>.workers.dev/webhook?hub.mode=subscribe&hu
 Then from a verified recipient: "عايزة حقنة بكرة", answer the five questions, and check the provider alert.
 Then "مش قادر يتنفس": expect the ambulance message, a provider alert, and no new request row.
 
+### Dry run before the Meta app exists
+
+`npx wrangler secret put SIM_KEY` turns on `POST /dev/simulate`, which runs the webhook handler and
+returns the replies without sending them. It is how the flow is checked before a WhatsApp number is
+available. Remove the secret (`npx wrangler secret delete SIM_KEY`) when the real number goes live.
+Details: [simulator.md](simulator.md).
+
 ## 7. Rollback
 
 `npx wrangler rollback` returns to the previous deployment. The schema is additive, so an older Worker

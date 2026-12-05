@@ -18,6 +18,12 @@ npm run typecheck
 
 The flow is pure, which is why the whole dialogue is testable in milliseconds.
 
+## Dry run against the deployed worker
+
+Before the Meta app exists, the deployed handler can be driven with `POST /dev/simulate` (see
+[simulator.md](simulator.md)). It returns the replies, the new state and the provider alerts, and it
+writes the real rows, so it checks the handler, the SQL and the copy together.
+
 ## Manual smoke test on the Meta test number
 
 1. "عايزة حقنة بكرة", answer the five questions: confirmation line plus a structured alert on the
