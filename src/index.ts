@@ -360,7 +360,18 @@ async function handleProviderCommand(env: Env, text: string, sink?: Sink): Promi
       await reply(env, provider, [`مفيش طلب بالرقم #${id}.`], sink);
       return;
     }
-    await reply(env, request.wa_id, [body], sink);
+    try {
+      await reply(env, request.wa_id, [body], sink);
+    } catch {
+      // Outside the 24-hour window Cloud API refuses free-form text.
+      await reply(
+        env,
+        provider,
+        [`مش قادر أبعت للمريض (طلب #${id}): المحادثة بقالها أكتر من 24 ساعة. كلميه بالتليفون.`],
+        sink,
+      );
+      return;
+    }
     await db.pauseSession(env.DB, request.wa_id, Date.now() + 24 * 60 * 60 * 1000);
     await reply(env, provider, [`اتبعت للمريض (طلب #${id})، والبوت هيسكت عنه 24 ساعة.`], sink);
     return;
