@@ -316,14 +316,23 @@ async function handleProviderCommand(env: Env, text: string, sink?: Sink): Promi
   if (confirm) {
     const id = Number(confirm[1]);
     const rest = (confirm[2] ?? '').trim();
+    if (!(await db.getRequest(env.DB, id))) {
+      await reply(env, provider, [`مفيش طلب بالرقم #${id}. راجع الأرقام في الرسائل اللي وصلك.`], sink);
+      return;
+    }
     await db.setRequestStatus(env.DB, id, 'confirmed');
     await reply(env, provider, [`الطلب #${id} اتأكد${rest ? ` (${rest})` : ''}.`], sink);
     return;
   }
   const cancel = /^الغاء\s+(\d+)$/.exec(t);
   if (cancel) {
-    await db.setRequestStatus(env.DB, Number(cancel[1]), 'cancelled');
-    await reply(env, provider, [`الطلب #${cancel[1]} اتلغى.`], sink);
+    const id = Number(cancel[1]);
+    if (!(await db.getRequest(env.DB, id))) {
+      await reply(env, provider, [`مفيش طلب بالرقم #${id}.`], sink);
+      return;
+    }
+    await db.setRequestStatus(env.DB, id, 'cancelled');
+    await reply(env, provider, [`الطلب #${id} اتلغى.`], sink);
     return;
   }
   const block = /^حظر\s+(\+?[\d\s]+)$/.exec(t);
