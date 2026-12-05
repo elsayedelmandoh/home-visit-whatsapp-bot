@@ -9,7 +9,7 @@ workers_dev = true
 [[d1_databases]]
 binding = "DB"
 database_name = "home-visit-bot"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "e745e081-8f0d-4f02-abc6-4500a882b2e9"
 
 # Reminder sweep. Runs every 10 minutes; it only sends anything when
 # REMINDERS_ENABLED is "true" and a request has a confirmed visit time.
