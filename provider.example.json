@@ -1,0 +1,13 @@
+{
+  "providerName": "مقدمة الخدمة",
+  "role": "ممرضة زيارات منزلية",
+  "qualification": "مؤهل التمريض",
+  "experienceYears": "10 سنين",
+  "photoUrl": "./avatar-placeholder.svg",
+  "services": ["حقن", "غيار على جرح", "محاليل", "قسطرة", "سحب عينات", "قياس ضغط وسكر", "متابعة حالة"],
+  "areas": ["مدينة بيلا", "بيلا"],
+  "paymentMethods": ["كاش", "إنستاباي"],
+  "pricePolicy": "السعر بيتحدد لكل حالة حسب الخدمة والمنطقة، وبيتبعتلك قبل الزيارة.",
+  "emergencyNumber": "123",
+  "whatsappNumber": "201000000000"
+}

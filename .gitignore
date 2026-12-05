@@ -7,3 +7,7 @@ node_modules/
 dist/
 coverage/
 *.log
+
+# Filled trust page: generated, contains the client data, never committed.
+site/out/
+provider.json
