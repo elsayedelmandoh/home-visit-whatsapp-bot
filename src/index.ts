@@ -57,7 +57,16 @@ export default {
     }
 
     if (url.pathname === '/health') {
-      return new Response(JSON.stringify({ ok: true, bot: env.BOT_NAME ?? 'home-visit-bot' }), { headers: JSON_HEADERS });
+      // Touch the database too: a Worker that answers but cannot read D1 is not healthy.
+      let dbOk = false;
+      try {
+        await env.DB.prepare('SELECT 1 AS ok').first();
+        dbOk = true;
+      } catch {
+        dbOk = false;
+      }
+      const body = { ok: dbOk, db: dbOk, bot: env.BOT_NAME ?? 'home-visit-bot' };
+      return new Response(JSON.stringify(body), { status: dbOk ? 200 : 503, headers: JSON_HEADERS });
     }
 
     return new Response('not found', { status: 404 });
