@@ -51,6 +51,20 @@ One row per contact in `sessions`:
 A finished flow becomes a row in `requests`: new -> confirmed / cancelled -> done. The bot never writes
 `confirmed`; only the provider's "تم <id>" does.
 
+## Alert delivery
+
+An alert has to reach the provider even when she has not written to the bot recently, because Cloud API only
+allows free-form messages inside a 24-hour window she opens by messaging first. The chain is:
+
+1. free-form WhatsApp, when her window is open (free);
+2. an approved utility template, when one is configured (works any time, billed, counts against the
+   messaging limit);
+3. Telegram, when a bot token and her chat id are configured (free, no window, no limit).
+
+`GET /health` reports which of these exist and whether at least one works without her window
+(`alerts.independent_of_window`). That has to be `true` before go-live; see
+`docs/production-checklist.md` gate 8b.
+
 ## Failure behaviour
 
 - WhatsApp send fails: logged, turn ends, the patient's next message resumes from the stored state.
