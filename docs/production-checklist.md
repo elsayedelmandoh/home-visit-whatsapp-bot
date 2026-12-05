@@ -11,7 +11,7 @@ Status at the last update: 6 of 11 cleared, 5 waiting on the client, on Meta or 
 | 1 | Webhook verifies Meta's POST signature | Cleared | `src/whatsapp.ts` `verifySignature`, `src/index.ts` `/webhook`, `test/whatsapp.test.ts` (5 tests) |
 | 2 | Privacy notice before the patient shares anything | Cleared in code, wording needs the client's approval | first message, `src/messages.ts` `greeting` |
 | 3 | Only booking essentials collected | Cleared | request fields, `logInbound`, `docs/data-and-privacy.md` |
-| 4 | Clear human handoff | Cleared | provider reply pauses the bot 24h, `handleProviderCommand` |
+| 4 | Clear human handoff | Cleared | `رد <id> <text>` sends her reply to the patient and pauses the bot 24h; coexistence echo pauses it too |
 | 5 | Explicit: no triage, no diagnosis, no medical advice | Cleared in code, limitation needs the client's acknowledgement | `src/messages.ts` `emergencyPatient`, "What the bot is not" below |
 | 6 | Retention and deletion defined | Cleared | `purgeOldData`, patient `امسح بياناتي`, provider `امسح <رقم>` |
 | 7 | Client approves routing, storage, and any public photo or qualification | **Waiting on the client** | sign-off block below |

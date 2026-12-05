@@ -349,6 +349,22 @@ async function handleProviderCommand(env: Env, text: string, sink?: Sink): Promi
     await reply(env, provider, ['الرقم ده مش هيرد عليه البوت تاني.'], sink);
     return;
   }
+  // She answers the patient through the bot: on a number registered for the API she
+  // cannot use the WhatsApp app, so this is her only way to reply from her phone.
+  const send = /^(?:رد|قول)\s+(\d+)\s+([\s\S]+)$/.exec(t);
+  if (send) {
+    const id = Number(send[1]);
+    const body = (send[2] ?? '').trim();
+    const request = await db.getRequest(env.DB, id);
+    if (!request) {
+      await reply(env, provider, [`مفيش طلب بالرقم #${id}.`], sink);
+      return;
+    }
+    await reply(env, request.wa_id, [body], sink);
+    await db.pauseSession(env.DB, request.wa_id, Date.now() + 24 * 60 * 60 * 1000);
+    await reply(env, provider, [`اتبعت للمريض (طلب #${id})، والبوت هيسكت عنه 24 ساعة.`], sink);
+    return;
+  }
   const erase = /^(?:امسح|احذف)\s+(\+?[\d\s]+)$/.exec(t);
   if (erase) {
     await db.deleteNumber(env.DB, (erase[1] ?? '').trim());

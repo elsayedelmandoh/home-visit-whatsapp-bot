@@ -26,8 +26,10 @@ patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 
 - **Checks the coverage area** and offers to log out-of-area requests instead of refusing them.
 - **Never quotes a price and never confirms an appointment.** The request goes to the provider; she replies
   with the price and the time. That is her decision, not the bot's.
-- **Steps aside when she answers.** As soon as she replies to a patient from her own phone, the bot goes
-  quiet on that contact for 24 hours.
+- **Lets her answer through the bot.** On a number registered for the API she cannot use the WhatsApp app,
+  so she writes `رد <id> <text>` and the bot sends it to the patient on the same conversation and goes quiet
+  on that contact for 24 hours. If the number runs in coexistence instead, her own reply in the app pauses
+  the bot the same way.
 - **Never answers family and friends.** A mute list holds the numbers it must ignore.
 - **Tells patients what happens to their data** before asking anything, and deletes everything about them
   on the words "امسح بياناتي".

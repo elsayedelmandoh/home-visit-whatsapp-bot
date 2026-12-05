@@ -12,7 +12,8 @@ Cloudflare Worker
    v
 handleWebhook
    |- field "messages"            -> handleInbound(patient)
-   |- field "smb_message_echoes"  -> provider answered in her app
+   |- field "smb_message_echoes"  -> provider answered in her app (coexistence)
+   |- provider command "رد <id>"  -> she answers through the bot (API number, no app)
                                      -> pause that contact for 24h
 
 handleInbound
