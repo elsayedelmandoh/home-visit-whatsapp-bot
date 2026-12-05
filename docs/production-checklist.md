@@ -4,7 +4,7 @@ The bot stays on Meta's test number, with synthetic cases only, until every line
 "Cleared" means the item is implemented, verified in the deployed worker, and, where it touches a patient
 or the client, approved by the client. Nothing goes live on a real number before he signs the list.
 
-Status at the last update: 6 of 11 cleared, 5 waiting on the client, on Meta or on the backup.
+Status at the last update: 6 of 12 cleared, 6 waiting on the client, on Meta or on the backup.
 
 | # | Gate | Status | Evidence |
 |---|---|---|---|
@@ -17,6 +17,7 @@ Status at the last update: 6 of 11 cleared, 5 waiting on the client, on Meta or 
 | 7 | Client approves routing, storage, and any public photo or qualification | **Waiting on the client** | sign-off block below |
 | 8 | Business verification, done by the client | **Waiting on the client** - her task, her timeline; until she does it the account sits at the 250 unique-users limit | `docs/deployment.md`, Meta messaging-limits doc |
 | 8b | An alert reaches the provider even when her own 24-hour window is closed | **Waiting on the Meta app** (approved utility template) or his Telegram token | `src/alerts.ts`, `/health` `alerts.independent_of_window` |
+| 8c | A second WhatsApp number exists for alerts and operator commands (`PROVIDER_WA_ID`), different from the bot's number | **Waiting on the client** | `docs/architecture.md` "Who the operator is", `/health` `alerts.provider_number` |
 | 9 | Her own number is only registered after the chat backup and after she is told she loses WhatsApp on it | **Waiting on him** (backup) and on her (being told) | `docs/deployment.md`, "The decision for this pilot" |
 | 10 | Live number only after 1-9 | **In force** | test number only, test recipients only |
 
@@ -200,6 +201,7 @@ Emergency wording: [ ]
 Trust page:        [ ]
 Mute list:         [ ]
 Her number: she was told she loses normal WhatsApp on it and needs another line. [ ]
+Operator number: a second WhatsApp number for alerts and commands, given to us. [ ]
 Her chats: backed up by him before registration. [ ]
 
 Business verification: her own task, from her side (Meta Business Suite), her timeline.
