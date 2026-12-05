@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig, type ProviderConfig } from '../src/config';
-import { newSession, step, type Session } from '../src/flow';
+import { extractName, newSession, step, type Session } from '../src/flow';
 
 const config: ProviderConfig = { ...defaultConfig, areas: ['مدينة بيلا'], displayName: 'مقدمة الخدمة' };
 
@@ -36,6 +36,7 @@ describe('booking flow', () => {
       area: 'مدينة بيلا',
       phone: '201000000001',
       wantedTime: 'بكرة بعد العصر حوالي ٤',
+      name: 'محمد',
     });
     expect(result.replies.join('\n')).toContain('وصلني طلبك');
   });
@@ -88,5 +89,18 @@ describe('human takeover', () => {
   it('keeps the session but stays quiet when paused', () => {
     const session: Session = { ...newSession('201000000004'), pausedUntil: Date.now() + 60_000 };
     expect(session.pausedUntil).toBeGreaterThan(Date.now());
+  });
+});
+
+describe('extractName', () => {
+  it('pulls the name out of the address answer', () => {
+    expect(extractName('شارع الجيش، عمارة ٥، الدور التاني، شقة ٧، الاسم محمد')).toBe('محمد');
+    expect(extractName('الاسم: منى عبد الله')).toBe('منى عبد الله');
+    expect(extractName('اسم المريض حسن')).toBe('حسن');
+  });
+
+  it('returns nothing when there is no name', () => {
+    expect(extractName('شارع الجيش عمارة ٥ الدور التاني')).toBeUndefined();
+    expect(extractName('الاسم')).toBeUndefined();
   });
 });

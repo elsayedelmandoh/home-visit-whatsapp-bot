@@ -62,6 +62,16 @@ function reset(session: Session): Session {
   return { ...session, state: 'idle', data: emptyData() };
 }
 
+/**
+ * The address answer usually carries the patient's name: "شارع الجيش، عمارة ٥،
+ * الاسم محمد". Pull it out so the provider sees a name instead of a dash.
+ */
+export function extractName(text: string): string | undefined {
+  const match = /(?:الاسم|اسم المريض|باسم)\s*[:：]?\s*([^\n،,.]{2,40})/.exec(text);
+  const name = match?.[1]?.trim().replace(/[.،,]+$/, '').trim();
+  return name ? name : undefined;
+}
+
 /** "نفس الرقم" / "نفسه" / "اه" all mean: use the WhatsApp number. */
 function isSameNumber(text: string): boolean {
   const t = text.trim();
@@ -145,7 +155,12 @@ export function step(input: StepInput): StepOutput {
 
     case 'address': {
       // The address message normally carries the patient's name too.
-      const next: Session = { ...session, state: 'phone', data: { ...session.data, address: trimmed } };
+      const name = extractName(trimmed);
+      const next: Session = {
+        ...session,
+        state: 'phone',
+        data: { ...session.data, address: trimmed, ...(name ? { name } : {}) },
+      };
       return { replies: [messages.askPhone(session.waId)], session: next };
     }
 
