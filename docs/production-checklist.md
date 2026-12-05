@@ -4,7 +4,7 @@ The bot stays on Meta's test number, with synthetic cases only, until every line
 "Cleared" means the item is implemented, verified in the deployed worker, and, where it touches a patient
 or the client, approved by the client. Nothing goes live on a real number before he signs the list.
 
-Status at the last update: 6 of 10 cleared, 4 waiting on the client or on Meta.
+Status at the last update: 6 of 11 cleared, 5 waiting on the client, on Meta or on the backup.
 
 | # | Gate | Status | Evidence |
 |---|---|---|---|
@@ -17,7 +17,8 @@ Status at the last update: 6 of 10 cleared, 4 waiting on the client or on Meta.
 | 7 | Client approves routing, storage, and any public photo or qualification | **Waiting on the client** | sign-off block below |
 | 8 | Business verification, done by the client | **Waiting on the client** - her task, her timeline; until she does it the account sits at the 250 unique-users limit | `docs/deployment.md`, Meta messaging-limits doc |
 | 8b | An alert reaches the provider even when her own 24-hour window is closed | **Waiting on the Meta app** (approved utility template) or his Telegram token | `src/alerts.ts`, `/health` `alerts.independent_of_window` |
-| 9 | Live number only after 1-8 | **In force** | test number only |
+| 9 | Her own number is only registered after the chat backup and after she is told she loses WhatsApp on it | **Waiting on him** (backup) and on her (being told) | `docs/deployment.md`, "The decision for this pilot" |
+| 10 | Live number only after 1-9 | **In force** | test number only, test recipients only |
 
 ## 1. Signature validation
 
@@ -151,7 +152,21 @@ the guarantee comes from one of the other two:
 `GET /health` reports `alerts.independent_of_window`; it must be `true` before go-live, and a first real
 emergency alert should be watched end to end on the test number.
 
-## 9. How to verify the live worker
+## 9. Her number, before it is touched
+
+The bot runs on her own number, and registering a number on the WhatsApp Business Platform takes it off the
+WhatsApp app on her phone: normal WhatsApp stops working there and she needs another line for her own chats.
+
+Hard order:
+
+1. she is told this in plain Arabic and says she is ready;
+2. he backs up her normal WhatsApp chats;
+3. only then is the number registered on the API.
+
+Nothing touches that number before step 2 is confirmed: no registration, no test message, no template. Until
+then the build and the dry run use Meta's test number and the test recipients.
+
+## 10. How to verify the live worker
 
 ```bash
 BASE=https://home-visit-bot.<account>.workers.dev
@@ -184,6 +199,9 @@ Privacy wording:   [ ]
 Emergency wording: [ ]
 Trust page:        [ ]
 Mute list:         [ ]
+Her number: she was told she loses normal WhatsApp on it and needs another line. [ ]
+Her chats: backed up by him before registration. [ ]
+
 Business verification: her own task, from her side (Meta Business Suite), her timeline.
 Until she does it the account stays at the 250 unique-users limit. Acknowledged: [ ]
 ```

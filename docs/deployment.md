@@ -67,6 +67,23 @@ Two honest options:
 - **Coexistence on her number.** One place for everything, but it needs a partner account, a move from
   WhatsApp to the WhatsApp Business app (take a chat backup first), and it unlinks her companion devices.
 
+### The decision for this pilot: her own number
+
+The bot runs on the client's own number. That has a consequence she has to hear before anything happens:
+registering a number on the WhatsApp Business Platform takes it off the WhatsApp app on her phone, so normal
+WhatsApp stops working on that number and she needs another line for her own chats. Coexistence would avoid
+that, but it needs a partner account and her account is unverified, so it is out for the pilot.
+
+Order of operations, and a hard rule:
+
+1. she is told, in plain Arabic, that she loses normal WhatsApp on that number and needs another line;
+2. the owner backs up her normal WhatsApp chats, on his side;
+3. only then is the number registered on the API.
+
+Until step 2 is confirmed, nothing touches that number: no registration, no test message, no template, no
+webhook pointed at it. Meta's test number and the two test recipients are enough to finish the build and the
+dry run.
+
 ### Business verification
 
 The client's WhatsApp account is not verified today, which settles the coexistence question for the pilot:
