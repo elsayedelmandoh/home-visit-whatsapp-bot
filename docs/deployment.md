@@ -33,7 +33,12 @@ The deploy prints the URL, `https://home-visit-bot.<account>.workers.dev`.
 4. Webhook URL `https://home-visit-bot.<account>.workers.dev/webhook`, verify token = `VERIFY_TOKEN`,
    subscribe to `messages`. For coexistence also subscribe to `smb_message_echoes`, `account_update`,
    `history` and `smb_app_state_sync`.
-5. Set the secrets listed in configuration.md.
+5. Set the secrets listed in configuration.md. Two of them matter before a real patient writes:
+   - `APP_SECRET` (App settings -> Basic): without it the signature check is skipped and anyone who finds
+     the webhook URL can inject messages. Set it before the number goes live.
+   - `WHATSAPP_TOKEN`: the temporary token from API Setup expires in 24 hours. For a permanent one, create a
+     system user in Business settings, give it the app's assets, and generate a token with
+     `whatsapp_business_messaging` and `whatsapp_business_management`.
 
 ## 5. Going live on the provider's own number
 
