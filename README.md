@@ -1,0 +1,120 @@
+# Home-visit WhatsApp bot
+
+A WhatsApp bot for a home-visit health provider (nurse, doctor, physiotherapist, home lab).
+It answers patients the moment they write, sorts emergencies from ordinary requests,
+collects a complete visit request, and hands it to the provider so she can price and
+schedule it herself.
+
+Built for one real pilot client and written to be reused: the engine is generic, the
+client's services, areas, hours and prices live in configuration, not in code.
+
+```
+patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 (state, requests, log)
+                                              │
+                                              ├─ triage: emergency / booking / price / other
+                                              ├─ request capture (5 short questions)
+                                              └─ alert to the provider (WhatsApp / Telegram)
+```
+
+## What it does
+
+- **Answers 24/7 in Egyptian Arabic**, in the provider's name, for anyone asking about work, including new numbers.
+- **Triages every message.** Anything that sounds like an emergency is never booked: the patient gets an
+  immediate "this needs urgent care" message with the ambulance number, and the provider gets an alert
+  with the number and the original message. Any doubt counts as an emergency.
+- **Captures a visit request** in five questions: service, area, address, phone, preferred time.
+- **Checks the coverage area** and offers to log out-of-area requests instead of refusing them.
+- **Never quotes a price and never confirms an appointment.** The request goes to the provider; she replies
+  with the price and the time. That is her decision, not the bot's.
+- **Steps aside when she answers.** As soon as she replies to a patient from her own phone, the bot goes
+  quiet on that contact for 24 hours.
+- **Never answers family and friends.** A mute list holds the numbers it must ignore.
+- **Reminds patients** of a confirmed visit 24 hours and 1 hour before (off by default; see Configuration).
+
+## What it never does
+
+- It does not give medical advice or a diagnosis.
+- It does not invent a price, a time or a confirmation.
+- It does not answer a muted number.
+- It does not keep media. Photos a patient sends are acknowledged; the bot stores text only.
+
+## How a conversation goes
+
+> **Patient:** مساء الخير، عايزة حقنة لبابا بكرة بعد العصر
+> **Bot:** الخدمة إيه؟ (حقنة، غيار على جرح، محلول، قسطرة، سحب عينات، قياس ضغط وسكر، متابعة)
+> **Patient:** حقنة عضل
+> **Bot:** المنطقة إيه؟
+> **Patient:** بيلا
+> **Bot:** العنوان بالتفصيل: العمارة والدور والشقة، واسم المريض.
+> **Patient:** شارع الجيش، عمارة ٥، الدور التاني، شقة ٧، الاسم محمد
+> **Bot:** رقم تليفون للتواصل؟ لو هو نفس الرقم اللي بتبعت منه اكتب "نفس الرقم".
+> **Patient:** نفس الرقم
+> **Bot:** الميعاد اللي يناسبك إمتى؟ (ملحوظة: مقدمة الخدمة مش متاحة من 08:00–14:00، إلا في الطوارئ)
+> **Patient:** بكرة بعد العصر حوالي ٤
+> **Bot:** وصلني طلبك ✅ هبعتلك السعر والميعاد من مقدمة الخدمة على نفس المحادثة دي.
+
+The provider then receives the same request as a structured message with an id, and answers
+"تم 12 150 جنيه" to mark it confirmed.
+
+## Emergency rules
+
+The keyword list covers the usual killers: breathing difficulty, bleeding, fainting, chest pain,
+seizure, very high fever in an infant, choking, drowning, a fall, an overdose, poisoning, labour.
+Negations are understood, so "مفيش نزيف" does not raise an alarm.
+
+- Emergency → no booking, patient told to call 123, provider alerted at once.
+- Still no acknowledgement after three minutes → the patient is told to call 123 again and the provider
+  is alerted a second time (the cron sweep does this).
+- The rules keep working when the bot is paused or switched off: a human being present is not a reason
+  for a patient in trouble to get silence.
+
+See [docs/emergency-triage.md](docs/emergency-triage.md).
+
+## Architecture
+
+| Piece | Choice | Why |
+|---|---|---|
+| Runtime | Cloudflare Workers | Free tier, always on, no server and no card |
+| Storage | D1 (SQLite) | Same free plan, one binding, no external database |
+| Channel | WhatsApp Cloud API | Where the patients already are |
+| Understanding | Keyword rules + optional Groq LLM | Rules never fail; the model only adds emergencies, never removes one |
+| Alerts | WhatsApp (24h window) → utility template → Telegram | Cheapest working channel first, free push as the fallback |
+| Scheduling | Cron trigger every 10 minutes | Reminders and the 3-minute emergency escalation |
+
+Details: [docs/architecture.md](docs/architecture.md).
+
+## Repo layout
+
+```
+src/
+  index.ts      webhook, routing, handlers, cron sweep
+  flow.ts       conversation state machine (pure, no I/O)
+  triage.ts     Arabic normalisation, emergency detection, intent, area matching
+  messages.ts   every Arabic string the bot says
+  config.ts     client configuration and defaults
+  db.ts         D1 queries
+  whatsapp.ts   Cloud API client + webhook signature check
+  alerts.ts     provider alert channels
+  llm.ts        optional Groq classification
+migrations/     D1 schema
+test/           unit tests (vitest)
+docs/           architecture, flow, triage, configuration, deployment, privacy
+```
+
+## Tests
+
+```bash
+npm install
+npm test          # 25 unit tests: triage, area matching, phone matching, the whole flow
+npm run typecheck
+```
+
+## Status
+
+Pilot build. Working: the flow, triage, request capture, alerts, mute list, human takeover, D1 schema,
+tests. Not done yet: live deployment, the Meta app and test number, the provider's real numbers and
+copy, the trust page, and the reminder switch-on.
+
+## Licence
+
+Private pilot code. Not for redistribution.
