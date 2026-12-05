@@ -1,0 +1,64 @@
+# Deployment
+
+Everything here is on free plans and needs no card.
+
+## 1. Cloudflare account
+
+One account, free plan. Worker, D1 and the cron all live on it.
+
+## 2. Database
+
+```bash
+npx wrangler login                       # or export CLOUDFLARE_API_TOKEN=...
+npx wrangler d1 create home-visit-bot    # copy database_id into wrangler.toml
+npx wrangler d1 execute home-visit-bot --remote --file=./migrations/0001_init.sql
+```
+
+## 3. Worker
+
+```bash
+npm install
+npx wrangler deploy
+```
+
+The deploy prints the URL, `https://home-visit-bot.<account>.workers.dev`.
+`GET /health` answers `{"ok":true}` when it is alive.
+
+## 4. Meta app and WhatsApp
+
+1. developers.facebook.com -> create a Business app -> add the WhatsApp product.
+2. On API Setup note the test number, the temporary access token and the phone number id.
+3. Add test recipients: Meta's free test number can only message up to five verified numbers, so the
+   pilot starts with the provider's phone and one other.
+4. Webhook URL `https://home-visit-bot.<account>.workers.dev/webhook`, verify token = `VERIFY_TOKEN`,
+   subscribe to `messages`. For coexistence also subscribe to `smb_message_echoes`, `account_update`,
+   `history` and `smb_app_state_sync`.
+5. Set the secrets listed in configuration.md.
+
+## 5. Going live on the provider's own number
+
+A number registered for Cloud API cannot stay in the normal WhatsApp app. Coexistence keeps both: the
+number must be on the WhatsApp Business app (2.24.17+) and onboarded through Embedded Signup with
+`featureType: whatsapp_business_app_onboarding`. Meta's doc lists Solution Partner or Tech Provider as a
+requirement, and the self-serve path for a business's own number is undocumented. Two honest options:
+
+- **Second number for the bot.** Free, simple, no risk to her current chats.
+- **Coexistence on her number.** One place for everything, fiddly setup, disables disappearing messages
+  and broadcast lists, unlinks companion devices.
+
+Development and testing happen on the test number, so this decision never blocks the build.
+
+## 6. Smoke test
+
+```bash
+curl "https://home-visit-bot.<account>.workers.dev/webhook?hub.mode=subscribe&hub.verify_token=$VERIFY_TOKEN&hub.challenge=42"
+# -> 42
+```
+
+Then from a verified recipient: "عايزة حقنة بكرة", answer the five questions, and check the provider alert.
+Then "مش قادر يتنفس": expect the ambulance message, a provider alert, and no new request row.
+
+## 7. Rollback
+
+`npx wrangler rollback` returns to the previous deployment. The schema is additive, so an older Worker
+still runs against the current database.
