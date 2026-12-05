@@ -1,0 +1,22 @@
+{
+  "name": "home-visit-whatsapp-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Arabic WhatsApp home-visit bot for a nurse - pilot",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "db:local": "wrangler d1 execute home-visit-bot --local --file=./migrations/0001_init.sql",
+    "db:remote": "wrangler d1 execute home-visit-bot --remote --file=./migrations/0001_init.sql"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250109.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8",
+    "wrangler": "^3.99.0"
+  }
+}

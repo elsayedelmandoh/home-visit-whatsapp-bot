@@ -1,0 +1,286 @@
+/**
+ * Worker entry point: webhook, routing and the request handlers.
+ *
+ * The flow logic lives in flow.ts (pure) and the copy in messages.ts, so this
+ * file stays about plumbing: verify, parse, load state, act, store.
+ */
+
+import { alertProvider, type AlertEnv } from './alerts';
+import { mergeConfig, type ProviderConfig } from './config';
+import * as db from './db';
+import { newSession, step, type Session } from './flow';
+import { llmTriage } from './llm';
+import { messages } from './messages';
+import { keywordTriage, sameNumber } from './triage';
+import { markRead, sendText, verifySignature } from './whatsapp';
+
+export interface Env extends AlertEnv {
+  DB: D1Database;
+  VERIFY_TOKEN: string;
+  BOT_NAME?: string;
+  REMINDERS_ENABLED?: string;
+  GROQ_MODEL?: string;
+  GROQ_API_KEY?: string;
+}
+
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+
+    // Webhook verification handshake.
+    if (request.method === 'GET' && url.pathname === '/webhook') {
+      const mode = url.searchParams.get('hub.mode');
+      const token = url.searchParams.get('hub.verify_token');
+      const challenge = url.searchParams.get('hub.challenge') ?? '';
+      if (mode === 'subscribe' && token && token === env.VERIFY_TOKEN) {
+        return new Response(challenge, { status: 200 });
+      }
+      return new Response('forbidden', { status: 403 });
+    }
+
+    // Inbound messages. Answer 200 fast; do the work in the background so Meta
+    // never retries a message we already accepted.
+    if (request.method === 'POST' && url.pathname === '/webhook') {
+      const raw = await request.text();
+      const ok = await verifySignature(env.APP_SECRET, raw, request.headers.get('x-hub-signature-256'));
+      if (!ok) return new Response('bad signature', { status: 401 });
+      let payload: unknown;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        return new Response('bad json', { status: 400 });
+      }
+      ctx.waitUntil(handleWebhook(env, payload));
+      return new Response('ok', { status: 200 });
+    }
+
+    if (url.pathname === '/health') {
+      return new Response(JSON.stringify({ ok: true, bot: env.BOT_NAME ?? 'home-visit-bot' }), { headers: JSON_HEADERS });
+    }
+
+    return new Response('not found', { status: 404 });
+  },
+
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runSweep(env));
+  },
+};
+
+interface WaMessage {
+  from?: string;
+  to?: string;
+  id?: string;
+  type?: string;
+  text?: { body?: string };
+  button?: { text?: string };
+  interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+  image?: { caption?: string };
+  document?: { caption?: string };
+  audio?: unknown;
+  location?: unknown;
+}
+
+interface WaPayload {
+  object?: string;
+  entry?: Array<{
+    changes?: Array<{
+      field?: string;
+      value?: {
+        metadata?: { display_phone_number?: string; phone_number_id?: string };
+        contacts?: Array<{ profile?: { name?: string }; wa_id?: string }>;
+        messages?: WaMessage[];
+      };
+    }>;
+  }>;
+}
+
+function extractText(m: WaMessage): string {
+  if (m.text?.body) return m.text.body;
+  if (m.button?.text) return m.button.text;
+  if (m.interactive?.button_reply?.title) return m.interactive.button_reply.title;
+  if (m.interactive?.list_reply?.title) return m.interactive.list_reply.title;
+  if (m.image?.caption) return m.image.caption;
+  if (m.document?.caption) return m.document.caption;
+  if (m.image) return '[صورة]';
+  if (m.audio) return '[رسالة صوتية]';
+  if (m.location) return '[موقع]';
+  return '';
+}
+
+async function handleWebhook(env: Env, payload: unknown): Promise<void> {
+  const data = payload as WaPayload;
+  for (const entry of data.entry ?? []) {
+    for (const change of entry.changes ?? []) {
+      const value = change.value;
+      if (!value) continue;
+
+      // The provider answered a patient from her own phone (coexistence echo):
+      // that is the human takeover signal.
+      if (change.field === 'smb_message_echoes') {
+        for (const echo of value.messages ?? []) {
+          const patient = echo.to;
+          if (patient) await db.pauseSession(env.DB, patient, Date.now() + 24 * 60 * 60 * 1000);
+        }
+        continue;
+      }
+
+      if (change.field !== 'messages') continue;
+      const name = value.contacts?.[0]?.profile?.name ?? '';
+      for (const message of value.messages ?? []) {
+        if (!message.from) continue;
+        await handleInbound(env, message.from, name, message);
+      }
+    }
+  }
+}
+
+async function loadConfig(env: Env): Promise<ProviderConfig> {
+  return mergeConfig(await db.getSetting(env.DB, 'provider_config'));
+}
+
+async function reply(env: Env, to: string, bodies: string[]): Promise<void> {
+  for (const body of bodies) {
+    if (!body.trim()) continue;
+    await sendText(env, to, body);
+    await db.logMessage(env.DB, to, 'out', body);
+  }
+}
+
+async function handleInbound(env: Env, waId: string, contactName: string, message: WaMessage): Promise<void> {
+  const text = extractText(message);
+  if (message.id) await markRead(env, message.id);
+  await db.logMessage(env.DB, waId, 'in', text || `[${message.type ?? 'unknown'}]`);
+
+  // The provider talking to the bot is an operator, not a patient.
+  if (env.PROVIDER_WA_ID && sameNumber(waId, env.PROVIDER_WA_ID)) {
+    await db.setSetting(env.DB, 'provider_last_inbound_at', String(Date.now()));
+    await handleProviderCommand(env, text);
+    return;
+  }
+
+  // Family and friends are never answered.
+  if (await db.isMuted(env.DB, waId)) return;
+
+  const config = await loadConfig(env);
+  const existing = await db.getSession(env.DB, waId);
+  const session: Session = existing ?? newSession(waId);
+  const paused = session.pausedUntil !== null && session.pausedUntil > Date.now();
+
+  // Emergencies are handled even while the bot is paused or switched off: the
+  // point of the pause is that a human is present, not that nobody is.
+  const keyword = keywordTriage(text);
+  if (keyword.emergency) {
+    await handleEmergency(env, config, waId, text, keyword.matched);
+    if (!existing) await db.saveSession(env.DB, session);
+    return;
+  }
+
+  const globallyPaused = (await db.getSetting(env.DB, 'bot_paused')) === '1';
+  if (paused || globallyPaused) return;
+
+  if (text === '[رسالة صوتية]') {
+    await reply(env, waId, ['معلش مش بقدر أسمع الرسائل الصوتية. اكتبلي طلبك كتابة وأنا أوصله على طول.']);
+    return;
+  }
+
+  const llm = await llmTriage(env, text);
+  const out = step({ session, text, config, llmTriage: llm, isNewContact: !existing });
+
+  await db.saveSession(env.DB, out.session);
+  await reply(env, waId, out.replies);
+
+  if (out.alert?.kind === 'emergency') {
+    await handleEmergency(env, config, waId, text, out.alert.triage.matched);
+    return;
+  }
+
+  if (out.request) {
+    const id = await db.createRequest(env.DB, waId, { ...out.request, name: out.request.name ?? contactName });
+    await alertProvider(env, env.DB, messages.providerRequest(out.request, waId, id), waId);
+  }
+}
+
+async function handleEmergency(
+  env: Env,
+  config: ProviderConfig,
+  waId: string,
+  text: string,
+  labels: string[],
+): Promise<void> {
+  await reply(env, waId, [messages.emergencyPatient(config)]);
+  await alertProvider(env, env.DB, messages.providerEmergency(waId, text, labels), waId);
+  await env.DB.prepare('INSERT INTO emergencies (wa_id, body, created_at) VALUES (?, ?, ?)')
+    .bind(waId, text.slice(0, 1000), Date.now())
+    .run();
+}
+
+async function handleProviderCommand(env: Env, text: string): Promise<void> {
+  const t = text.trim();
+  const lower = t.toLowerCase();
+  const provider = env.PROVIDER_WA_ID as string;
+
+  if (lower.startsWith('ايقاف') || lower.startsWith('إيقاف')) {
+    await db.setSetting(env.DB, 'bot_paused', '1');
+    await reply(env, provider, ['البوت اتوقف. هيفضل يبعتلك الطوارئ بس. اكتب "تشغيل" لما ترجع.']);
+    return;
+  }
+  if (lower.startsWith('تشغيل')) {
+    await db.setSetting(env.DB, 'bot_paused', '0');
+    await reply(env, provider, ['البوت رجع شغال ✅']);
+    return;
+  }
+  const confirm = /^تم\s+(\d+)\s*(.*)$/.exec(t);
+  if (confirm) {
+    const id = Number(confirm[1]);
+    const rest = (confirm[2] ?? '').trim();
+    await db.setRequestStatus(env.DB, id, 'confirmed');
+    await reply(env, provider, [`الطلب #${id} اتأكد${rest ? ` (${rest})` : ''}.`]);
+    return;
+  }
+  const cancel = /^الغاء\s+(\d+)$/.exec(t);
+  if (cancel) {
+    await db.setRequestStatus(env.DB, Number(cancel[1]), 'cancelled');
+    await reply(env, provider, [`الطلب #${cancel[1]} اتلغى.`]);
+    return;
+  }
+  const block = /^حظر\s+(\+?[\d\s]+)$/.exec(t);
+  if (block) {
+    await db.muteNumber(env.DB, (block[1] ?? '').trim(), 'provider request');
+    await reply(env, provider, ['الرقم ده مش هيرد عليه البوت تاني.']);
+    return;
+  }
+  await reply(env, provider, [messages.providerHelp()]);
+}
+
+/** Cron: reminder sweep plus escalation of unacknowledged emergencies. */
+async function runSweep(env: Env): Promise<void> {
+  const now = Date.now();
+  const config = await loadConfig(env);
+
+  // 1. Emergencies still open three minutes after the alert.
+  const stale = await env.DB.prepare(
+    'SELECT id, wa_id FROM emergencies WHERE acknowledged = 0 AND escalated_at IS NULL AND created_at < ?',
+  )
+    .bind(now - 3 * 60 * 1000)
+    .all<{ id: number; wa_id: string }>();
+
+  for (const row of stale.results ?? []) {
+    await reply(env, row.wa_id, [messages.emergencyEscalation(config)]);
+    await alertProvider(env, env.DB, `🚨 لسه مفيش رد على حالة طارئة من ${row.wa_id}`, row.wa_id);
+    await env.DB.prepare('UPDATE emergencies SET escalated_at = ? WHERE id = ?').bind(now, row.id).run();
+  }
+
+  // 2. Visit reminders, only for confirmed requests and only when enabled.
+  if (env.REMINDERS_ENABLED !== 'true') return;
+  for (const lead of config.reminderLeadHours) {
+    const column = lead >= 12 ? 'reminded_24h' : 'reminded_1h';
+    const due = await db.dueReminders(env.DB, new Date(now + lead * 3600 * 1000).toISOString(), column);
+    for (const request of due) {
+      const data = { service: request.service ?? undefined, address: request.address ?? undefined };
+      await reply(env, request.wa_id, [lead >= 12 ? messages.reminder24(config, data) : messages.reminder1(config, data)]);
+      await db.markReminded(env.DB, request.id, column);
+    }
+  }
+}
