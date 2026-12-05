@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{PROVIDER_NAME}} - زيارات منزلية</title>
+    <meta name="description" content="زيارات منزلية: {{SERVICES_TEXT}}. الحجز والمعرفة بالسعر على واتساب." />
+    <meta property="og:title" content="{{PROVIDER_NAME}} - زيارات منزلية" />
+    <meta property="og:description" content="زيارات منزلية في {{AREAS_TEXT}}." />
+    <style>
+      :root {
+        --ink: #14231f;
+        --muted: #5b6b66;
+        --line: #e3eae7;
+        --brand: #0f766e;
+        --brand-soft: #ecfdf5;
+        --card: #ffffff;
+        --bg: #f6f8f7;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Segoe UI", "Noto Kufi Arabic", Tahoma, system-ui, sans-serif;
+        line-height: 1.7;
+      }
+      .wrap { max-width: 720px; margin: 0 auto; padding: 0 18px 56px; }
+      header {
+        background: var(--card);
+        border-bottom: 1px solid var(--line);
+        padding: 32px 18px 28px;
+      }
+      .head-inner { max-width: 720px; margin: 0 auto; display: flex; gap: 20px; align-items: center; }
+      .avatar {
+        width: 104px; height: 104px; border-radius: 50%; flex: 0 0 auto;
+        object-fit: cover; background: var(--brand-soft);
+        border: 3px solid #fff; box-shadow: 0 2px 10px rgba(15, 118, 110, 0.18);
+      }
+      h1 { font-size: 1.55rem; margin: 0 0 4px; }
+      .role { color: var(--brand); font-weight: 600; margin: 0; }
+      .meta { color: var(--muted); font-size: 0.95rem; margin: 6px 0 0; }
+      .card {
+        background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+        padding: 22px; margin-top: 18px;
+      }
+      h2 { font-size: 1.1rem; margin: 0 0 12px; }
+      ul { margin: 0; padding-inline-start: 20px; }
+      li { margin: 6px 0; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        background: var(--brand-soft); color: var(--brand); border-radius: 999px;
+        padding: 6px 14px; font-size: 0.92rem; font-weight: 600;
+      }
+      .steps { counter-reset: s; list-style: none; padding: 0; }
+      .steps li { counter-increment: s; padding-inline-start: 40px; position: relative; margin: 12px 0; }
+      .steps li::before {
+        content: counter(s); position: absolute; inset-inline-start: 0; top: 2px;
+        width: 26px; height: 26px; border-radius: 50%; background: var(--brand);
+        color: #fff; font-size: 0.85rem; font-weight: 700; display: grid; place-items: center;
+      }
+      .cta {
+        display: block; text-align: center; background: var(--brand); color: #fff;
+        text-decoration: none; font-weight: 700; font-size: 1.05rem;
+        padding: 15px 18px; border-radius: 14px; margin-top: 20px;
+      }
+      .cta small { display: block; font-weight: 500; opacity: 0.9; font-size: 0.85rem; }
+      .emergency {
+        background: #fff5f5; border: 1px solid #f3d2d2; color: #8a1c1c;
+        border-radius: 14px; padding: 16px 18px; margin-top: 18px; font-size: 0.97rem;
+      }
+      .emergency strong { display: block; margin-bottom: 4px; }
+      footer { color: var(--muted); font-size: 0.85rem; margin-top: 28px; text-align: center; }
+      @media (max-width: 520px) {
+        .head-inner { flex-direction: column; text-align: center; }
+        .avatar { width: 92px; height: 92px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="head-inner">
+        <img class="avatar" src="{{PHOTO_URL}}" alt="{{PROVIDER_NAME}}" />
+        <div>
+          <h1>{{PROVIDER_NAME}}</h1>
+          <p class="role">{{ROLE}}</p>
+          <p class="meta">{{QUALIFICATION}} · خبرة {{EXPERIENCE_YEARS}}</p>
+          <p class="meta">الزيارات في {{AREAS_TEXT}}</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="card">
+        <h2>الخدمات</h2>
+        <ul>{{SERVICES}}</ul>
+      </section>
+
+      <section class="card">
+        <h2>المناطق</h2>
+        <div class="chips">{{AREAS}}</div>
+      </section>
+
+      <section class="card">
+        <h2>الحجز إزاي؟</h2>
+        <ol class="steps">
+          <li>تبعت رسالة على واتساب وتقول الخدمة والمنطقة والعنوان.</li>
+          <li>بنسألك عن الميعاد اللي يناسبك، وبنراجع لو الحالة محتاجة طبيب أو مستشفى.</li>
+          <li>بنجهزلك السعر والميعاد قبل الزيارة، ومفيش أي مبلغ بيتحدد قبل ما توافق.</li>
+        </ol>
+        <p class="meta">{{PRICE_POLICY}}</p>
+      </section>
+
+      <section class="card">
+        <h2>الدفع</h2>
+        <div class="chips">{{PAYMENT_METHODS}}</div>
+      </section>
+
+      <div class="emergency">
+        <strong>لو الحالة خطرة</strong>
+        الحالات الطارئة (صعوبة تنفس، نزيف، إغماء، ألم في الصدر، تشنج) محتاجة إسعاف فورًا: اتصل برقم الإسعاف {{EMERGENCY_NUMBER}}.
+        الزيارات المنزلية مش بديل عن الطوارئ.
+      </div>
+
+      <a class="cta" href="https://wa.me/{{WHATSAPP_NUMBER}}">
+        كلمني على واتساب
+        <small>بنرد على الرسائل في أي وقت</small>
+      </a>
+
+      <footer>
+        الصفحة دي للتعريف بالخدمة. مفيش صور أو تقارير طبية بتتحفظ، والكلام كله على واتساب.
+      </footer>
+    </main>
+  </body>
+</html>

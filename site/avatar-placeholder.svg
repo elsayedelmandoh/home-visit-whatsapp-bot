@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="صورة مؤقتة">
+  <rect width="200" height="200" fill="#ecfdf5"/>
+  <circle cx="100" cy="76" r="34" fill="#0f766e" opacity="0.35"/>
+  <path d="M40 178c0-33 27-56 60-56s60 23 60 56z" fill="#0f766e" opacity="0.35"/>
+</svg>

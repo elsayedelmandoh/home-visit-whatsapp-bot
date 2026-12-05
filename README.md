@@ -98,6 +98,7 @@ src/
   llm.ts        optional Groq classification
   sim.ts        dry-run endpoint helpers (try the flow with no WhatsApp number)
 migrations/     D1 schema
+site/           trust page template (placeholders only) + fill script
 test/           unit tests (vitest)
 docs/           architecture, flow, triage, configuration, deployment, privacy
 ```
@@ -117,6 +118,14 @@ curl -s https://home-visit-bot.<subdomain>.workers.dev/dev/simulate \
 
 `/dev/reset` deletes the rows a dry run created. Both routes answer `404` unless the key is set and sent.
 See [docs/simulator.md](docs/simulator.md).
+
+## Trust page
+
+Patients get a link with their confirmation to a page that says who is coming: photo, qualification,
+experience, services, areas, payment methods. `site/index.html` is a template with placeholders only and
+`node site/fill.mjs provider.json` writes the filled page into gitignored `site/out/`, so the client's name,
+photo and number never enter the repository. Publishing, wiring and the honesty rules:
+[docs/trust-page.md](docs/trust-page.md).
 
 ## Tests
 
