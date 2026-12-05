@@ -122,7 +122,7 @@ See [docs/simulator.md](docs/simulator.md).
 
 ```bash
 npm install
-npm test          # 32 unit tests: triage, area matching, phone matching, the whole flow, the dry-run guard
+npm test          # 34 unit tests: triage, area matching, phone matching, the whole flow, the dry-run guard
 npm run typecheck
 ```
 
@@ -132,7 +132,7 @@ Pilot build, deployed and running.
 
 - Live: Cloudflare Worker `home-visit-bot` on the free plan with a D1 database, HTTPS, health check,
   the 10-minute cron sweep, and the dry-run endpoint for testing without WhatsApp.
-- Tested: 32 unit tests plus typecheck in CI, and a full dry-run conversation against the deployed worker.
+- Tested: 34 unit tests plus typecheck in CI, and a full dry-run conversation against the deployed worker.
 - Not done yet: the Meta app and the WhatsApp test number (needs the account owner's login), the number
   decision, the provider's remaining answers, and the trust page.
 
