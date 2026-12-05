@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaMatch, detectEmergency, keywordTriage, normalizeArabic, sameNumber } from '../src/triage';
+import { areaMatch, detectEmergency, isDeleteRequest, keywordTriage, normalizeArabic, sameNumber } from '../src/triage';
 
 describe('normalizeArabic', () => {
   it('unifies alef, ya and ta marbuta and drops diacritics', () => {
@@ -75,5 +75,19 @@ describe('sameNumber', () => {
 
   it('does not match different numbers', () => {
     expect(sameNumber('+201000000001', '01000000002')).toBe(false);
+  });
+});
+
+describe('isDeleteRequest', () => {
+  it('recognises a patient asking for deletion', () => {
+    expect(isDeleteRequest('امسح بياناتي')).toBe(true);
+    expect(isDeleteRequest('ممكن تمسحوا بياناتي من عندكم؟')).toBe(false);
+    expect(isDeleteRequest('احذف بياناتي')).toBe(true);
+    expect(isDeleteRequest('مسح بياناتي لو سمحت')).toBe(true);
+  });
+
+  it('does not fire on ordinary messages', () => {
+    expect(isDeleteRequest('عايزة حقنة بكرة')).toBe(false);
+    expect(isDeleteRequest('الغاء الطلب')).toBe(false);
   });
 });

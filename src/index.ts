@@ -12,7 +12,7 @@ import { newSession, step, type Session } from './flow';
 import { llmTriage } from './llm';
 import { messages } from './messages';
 import { json as jsonResponse, parseSim, resetNumber, simAllowed, type Sink } from './sim';
-import { keywordTriage, sameNumber } from './triage';
+import { isDeleteRequest, keywordTriage, sameNumber } from './triage';
 import { markRead, sendText, verifySignature } from './whatsapp';
 
 export interface Env extends AlertEnv {
@@ -20,6 +20,11 @@ export interface Env extends AlertEnv {
   VERIFY_TOKEN: string;
   /** Turns on the dry-run endpoint. Unset it to make the route disappear. */
   SIM_KEY?: string;
+  /** "full" keeps inbound text in the audit log. Off by default: metadata only. */
+  LOG_BODIES?: string;
+  RETENTION_DAYS_LOG?: string;
+  RETENTION_DAYS_EMERGENCY?: string;
+  RETENTION_DAYS_REQUEST?: string;
   BOT_NAME?: string;
   REMINDERS_ENABLED?: string;
   GROQ_MODEL?: string;
@@ -46,6 +51,8 @@ export default {
     // Inbound messages. Answer 200 fast; do the work in the background so Meta
     // never retries a message we already accepted.
     if (request.method === 'POST' && url.pathname === '/webhook') {
+      // Fail closed: no app secret means no way to prove a payload came from Meta.
+      if (!env.APP_SECRET) return new Response('app secret not configured', { status: 503 });
       const raw = await request.text();
       const ok = await verifySignature(env.APP_SECRET, raw, request.headers.get('x-hub-signature-256'));
       if (!ok) return new Response('bad signature', { status: 401 });
@@ -197,6 +204,17 @@ async function alert(env: Env, text: string, waId: string, sink?: Sink): Promise
   await alertProvider(env, env.DB, text, waId);
 }
 
+/**
+ * The audit log keeps metadata only by default: who wrote, which direction, how
+ * long the message was. The patient's words live in the request and emergency
+ * rows, which have their own retention. LOG_BODIES=full keeps the text, for
+ * debugging a deployment.
+ */
+async function logInbound(env: Env, waId: string, text: string, type: string | undefined): Promise<void> {
+  const body = env.LOG_BODIES === 'full' ? text : `[${type ?? 'text'} ${text.length}]`;
+  await db.logMessage(env.DB, waId, 'in', body);
+}
+
 async function handleInbound(
   env: Env,
   waId: string,
@@ -206,7 +224,7 @@ async function handleInbound(
 ): Promise<void> {
   const text = extractText(message);
   if (message.id) await markRead(env, message.id);
-  await db.logMessage(env.DB, waId, 'in', text || `[${message.type ?? 'unknown'}]`);
+  await logInbound(env, waId, text, message.type);
 
   // The provider talking to the bot is an operator, not a patient.
   if (env.PROVIDER_WA_ID && sameNumber(waId, env.PROVIDER_WA_ID)) {
@@ -217,6 +235,13 @@ async function handleInbound(
 
   // Family and friends are never answered.
   if (await db.isMuted(env.DB, waId)) return;
+
+  // A patient can ask for their data to be deleted at any time.
+  if (isDeleteRequest(text)) {
+    await db.deleteNumber(env.DB, waId);
+    await reply(env, waId, [messages.deleteAck()], sink);
+    return;
+  }
 
   const config = await loadConfig(env);
   const existing = await db.getSession(env.DB, waId);
@@ -307,13 +332,40 @@ async function handleProviderCommand(env: Env, text: string, sink?: Sink): Promi
     await reply(env, provider, ['الرقم ده مش هيرد عليه البوت تاني.'], sink);
     return;
   }
+  const erase = /^(?:امسح|احذف)\s+(\+?[\d\s]+)$/.exec(t);
+  if (erase) {
+    await db.deleteNumber(env.DB, (erase[1] ?? '').trim());
+    await reply(env, provider, ['تم مسح كل بيانات الرقم ده.'], sink);
+    return;
+  }
   await reply(env, provider, [messages.providerHelp()], sink);
+}
+
+/** Retention: a short audit log, longer emergencies, requests for a year. */
+async function purgeOldData(env: Env): Promise<void> {
+  const day = 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  const days = (value: string | undefined, fallback: number): number => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+  };
+  await env.DB.prepare('DELETE FROM message_log WHERE created_at < ?')
+    .bind(now - days(env.RETENTION_DAYS_LOG, 30) * day)
+    .run();
+  await env.DB.prepare('DELETE FROM emergencies WHERE created_at < ?')
+    .bind(now - days(env.RETENTION_DAYS_EMERGENCY, 90) * day)
+    .run();
+  await env.DB.prepare("DELETE FROM requests WHERE created_at < ? AND status IN ('confirmed', 'cancelled')")
+    .bind(now - days(env.RETENTION_DAYS_REQUEST, 365) * day)
+    .run();
 }
 
 /** Cron: reminder sweep plus escalation of unacknowledged emergencies. */
 async function runSweep(env: Env): Promise<void> {
   const now = Date.now();
   const config = await loadConfig(env);
+
+  await purgeOldData(env);
 
   // 1. Emergencies still open three minutes after the alert.
   const stale = await env.DB.prepare(

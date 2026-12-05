@@ -29,6 +29,8 @@ patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 
 - **Steps aside when she answers.** As soon as she replies to a patient from her own phone, the bot goes
   quiet on that contact for 24 hours.
 - **Never answers family and friends.** A mute list holds the numbers it must ignore.
+- **Tells patients what happens to their data** before asking anything, and deletes everything about them
+  on the words "امسح بياناتي".
 - **Reminds patients** of a confirmed visit 24 hours and 1 hour before (off by default; see Configuration).
 
 ## What it never does
@@ -37,6 +39,8 @@ patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 
 - It does not invent a price, a time or a confirmation.
 - It does not answer a muted number.
 - It does not keep media. Photos a patient sends are acknowledged; the bot stores text only.
+- It does not diagnose, advise treatment or call a case safe. Its emergency keywords are a safety net that
+  can miss cases, never a triage service.
 
 ## How a conversation goes
 
@@ -100,7 +104,7 @@ src/
 migrations/     D1 schema
 site/           trust page template (placeholders only) + fill script
 test/           unit tests (vitest)
-docs/           architecture, flow, triage, configuration, deployment, privacy
+docs/           architecture, flow, triage, configuration, deployment, privacy, checklist
 ```
 
 ## Try it without WhatsApp
@@ -131,7 +135,8 @@ photo and number never enter the repository. Publishing, wiring and the honesty 
 
 ```bash
 npm install
-npm test          # 34 unit tests: triage, area matching, phone matching, the whole flow, the dry-run guard
+npm test          # 41 unit tests: triage, area matching, phone matching, the flow, the webhook
+                  # signature, the dry-run guard
 npm run typecheck
 ```
 
@@ -141,7 +146,9 @@ Pilot build, deployed and running.
 
 - Live: Cloudflare Worker `home-visit-bot` on the free plan with a D1 database, HTTPS, health check,
   the 10-minute cron sweep, and the dry-run endpoint for testing without WhatsApp.
-- Tested: 34 unit tests plus typecheck in CI, and a full dry-run conversation against the deployed worker.
+- Tested: 41 unit tests plus typecheck in CI, and a full dry-run conversation against the deployed worker.
+- Gated: the bot stays on the test number with synthetic cases until `docs/production-checklist.md` is
+  cleared and the client signs it.
 - Not done yet: the Meta app and the WhatsApp test number (needs the account owner's login), the number
   decision, the provider's remaining answers, and the trust page.
 

@@ -46,13 +46,18 @@ Edit that JSON. No deploy, no code change. The next message uses the new values.
 | `WHATSAPP_TOKEN` | secret | Cloud API access token |
 | `PHONE_NUMBER_ID` | secret | the WhatsApp business phone number id |
 | `VERIFY_TOKEN` | secret | the string you type into Meta's webhook setup |
-| `APP_SECRET` | secret | Meta app secret, used to verify webhook signatures |
+| `APP_SECRET` | secret, **required** | Meta app secret. The webhook refuses every POST until it is set: no secret, no way to prove a payload came from Meta |
 | `PROVIDER_WA_ID` | secret | the provider's own number, international form, digits only |
 | `GROQ_API_KEY` | secret, optional | turns on the LLM triage pass |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | secret, optional | free push channel for alerts |
 | `ALERT_TEMPLATE_NAME` | secret, optional | utility template used when the 24h window is closed |
 | `REMINDERS_ENABLED` | var | `"true"` turns the reminder sweep on |
 | `GROQ_MODEL` | var | defaults to `llama-3.3-70b-versatile` |
+| `LOG_BODIES` | var | `"full"` keeps inbound text in the audit log; anything else keeps metadata only |
+| `RETENTION_DAYS_LOG` | var | audit log retention, default 30 |
+| `RETENTION_DAYS_EMERGENCY` | var | emergency rows, default 90 |
+| `RETENTION_DAYS_REQUEST` | var | closed requests, default 365 |
+| `SIM_KEY` | secret, optional | turns on the dry-run endpoint (`docs/simulator.md`) |
 
 ```bash
 npx wrangler secret put WHATSAPP_TOKEN

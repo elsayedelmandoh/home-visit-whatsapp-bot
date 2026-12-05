@@ -18,6 +18,7 @@
  * Turn it off by removing the SIM_KEY secret.
  */
 
+import { deleteNumber } from './db';
 import { safeEqual } from './whatsapp';
 
 /** Where a dry run collects what the bot would have said. */
@@ -73,10 +74,5 @@ export async function parseSim(request: Request): Promise<SimInput | null> {
 
 /** Delete every row a dry run created for one number. */
 export async function resetNumber(db: D1Database, from: string): Promise<void> {
-  await db.batch([
-    db.prepare('DELETE FROM sessions WHERE wa_id = ?').bind(from),
-    db.prepare('DELETE FROM requests WHERE wa_id = ?').bind(from),
-    db.prepare('DELETE FROM message_log WHERE wa_id = ?').bind(from),
-    db.prepare('DELETE FROM emergencies WHERE wa_id = ?').bind(from),
-  ]);
+  await deleteNumber(db, from);
 }
