@@ -1,0 +1,155 @@
+# Production checklist
+
+The bot stays on Meta's test number, with synthetic cases only, until every line below is cleared.
+"Cleared" means the item is implemented, verified in the deployed worker, and, where it touches a patient
+or the client, approved by the client. Nothing goes live on a real number before he signs the list.
+
+Status at the last update: 6 of 8 cleared, 2 waiting on the client.
+
+| # | Gate | Status | Evidence |
+|---|---|---|---|
+| 1 | Webhook verifies Meta's POST signature | Cleared | `src/whatsapp.ts` `verifySignature`, `src/index.ts` `/webhook`, `test/whatsapp.test.ts` (5 tests) |
+| 2 | Privacy notice before the patient shares anything | Cleared in code, wording needs the client's approval | first message, `src/messages.ts` `greeting` |
+| 3 | Only booking essentials collected | Cleared | request fields, `logInbound`, `docs/data-and-privacy.md` |
+| 4 | Clear human handoff | Cleared | provider reply pauses the bot 24h, `handleProviderCommand` |
+| 5 | Explicit: no triage, no diagnosis, no medical advice | Cleared in code, limitation needs the client's acknowledgement | `src/messages.ts` `emergencyPatient`, "What the bot is not" below |
+| 6 | Retention and deletion defined | Cleared | `purgeOldData`, patient `امسح بياناتي`, provider `امسح <رقم>` |
+| 7 | Client approves routing, storage, and any public photo or qualification | **Waiting on the client** | sign-off block below |
+| 8 | Live number only after 1-7 | **In force** | test number only |
+
+## 1. Signature validation
+
+Meta signs every POST with the app secret: `X-Hub-Signature-256: sha256=<hex hmac of the raw body>`.
+
+The worker:
+
+1. refuses every POST with `503 app secret not configured` when `APP_SECRET` is unset, so a missing
+   secret can never leave an open webhook;
+2. reads the raw body before parsing it, because the signature covers the bytes, not the JSON;
+3. computes `HMAC-SHA256(app secret, raw body)` and compares it to the header with a length-safe,
+   constant-time comparison (`safeEqual`), so a wrong or partial signature cannot pass;
+4. answers `401 bad signature` on any mismatch and does nothing else.
+
+The GET handshake (`hub.verify_token`) is a separate thing and is only used to register the webhook.
+
+What proves it:
+
+- `test/whatsapp.test.ts` signs a payload the way Meta does and asserts: the correct signature passes;
+  a tampered body with the original signature is rejected; a signature from another secret is rejected;
+  a missing, empty or non-`sha256` header is rejected; and with no secret configured everything is
+  rejected.
+- Against the deployed worker, `POST /webhook` with no signature is refused (see "Verify the live worker").
+
+## 2. Privacy notice
+
+The first message tells the patient, before any question:
+
+- that what they write reaches the provider so she can answer;
+- that the request is recorded for a limited time;
+- that no medical history and no photos are requested;
+- that they can write "امسح بياناتي" at any time and everything about them is deleted.
+
+The wording is a draft: the client approves the final Arabic before the number goes live, because the
+notice is a promise made in her name.
+
+## 3. Booking essentials only
+
+Collected and stored: service, area, address, phone, preferred time, and the name the patient writes.
+Nothing else is asked.
+
+- No medical history, no symptoms questionnaire, no photos, no documents.
+- The audit log keeps metadata by default (`[text 42]`), not the patient's words. `LOG_BODIES=full`
+  turns the text back on for debugging a deployment and is off in production.
+- The one place a patient's own words are kept is an emergency row, because the provider has to know what
+  happened; it is deleted after 90 days.
+- Media (photos, voice notes) is never downloaded or stored: an image is answered as `[صورة]`.
+
+## 4. Human handoff
+
+- The provider answers a patient from her own WhatsApp and the bot goes quiet on that contact for 24 hours
+  (`smb_message_echoes`). No patient gets two answers at once.
+- She can stop the whole bot with "ايقاف" and start it with "تشغيل". Emergencies keep working while it is
+  stopped, on purpose.
+- Every request reaches her with the number and a one-line "reply تم <id> <price>" instruction.
+- Emergencies: she is alerted immediately, and if she has not acknowledged within three minutes the
+  patient is told to call the ambulance again and she is alerted a second time.
+
+## 5. No triage, no diagnosis, no medical advice
+
+The bot does not diagnose, does not advise treatment, and never says a case is safe. What it does is a
+keyword safety net: certain phrases (can't breathe, bleeding, chest pain, seizure, and similar) stop the
+booking and send the patient to the ambulance number while alerting the provider. The emergency message
+says plainly: "أنا مساعد آلي، مش بديل عن الطبيب أو الإسعاف، ومش بدي تشخيص ولا علاج."
+
+Limits, stated in the repo and to the client:
+
+- the keyword net can miss an emergency phrased unusually; the optional LLM pass can only add an
+  emergency, never remove one;
+- a missed emergency is answered as an ordinary request, which the provider then handles;
+- the bot never replaces a human judgment about a patient's condition.
+
+The client acknowledges this before go-live.
+
+## 6. Retention and deletion
+
+| table | kept | why |
+|---|---|---|
+| `message_log` | 30 days | debugging only; metadata by default |
+| `emergencies` | 90 days | the provider may need to look back at what happened |
+| `requests` | 365 days once confirmed or cancelled | her own record of visits |
+| `sessions` | until the flow finishes or the patient asks for deletion | so a restart never loses a request |
+
+The cron sweep deletes expired rows every 10 minutes (`purgeOldData`), and the values can be changed with
+`RETENTION_DAYS_LOG`, `RETENTION_DAYS_EMERGENCY`, `RETENTION_DAYS_REQUEST`.
+
+Deletion paths:
+
+- patient: writes "امسح بياناتي" -> every row for that number is deleted and confirmed back;
+- provider: writes "امسح <number>" -> same, from her side;
+- operator: `DELETE FROM ... WHERE wa_id = ?` per table, documented in `docs/data-and-privacy.md`.
+
+## 7. Client approval (waiting on him)
+
+The client confirms, in writing, before a real number goes live:
+
+- [ ] routing: which number receives the requests and the alerts;
+- [ ] storage: what is stored, where, for how long, and who can read it (this document, in Arabic);
+- [ ] the privacy notice wording patients will see;
+- [ ] the emergency wording, and that the keyword net is a safety net, not a triage service;
+- [ ] any photo, qualification, area list or service list published on the trust page;
+- [ ] the mute list of family numbers.
+
+## 8. How to verify the live worker
+
+```bash
+BASE=https://home-visit-bot.<account>.workers.dev
+
+# no app secret configured yet: the webhook refuses everything
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $BASE/webhook -d '{}'          # 503
+# once APP_SECRET is set: unsigned and wrongly signed payloads are refused
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $BASE/webhook \
+  -H 'content-type: application/json' -d '{"entry":[]}'                         # 401
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $BASE/webhook \
+  -H 'x-hub-signature-256: sha256=deadbeef' -d '{"entry":[]}'                   # 401
+# the GET handshake still answers the challenge for the right token
+curl -s "$BASE/webhook?hub.mode=subscribe&hub.verify_token=$VERIFY_TOKEN&hub.challenge=42"   # 42
+```
+
+Then run the dry-run conversation (`docs/simulator.md`) and check that the first message carries the
+privacy notice, that "امسح بياناتي" deletes and confirms, and that the provider's "امسح <number>" does the
+same.
+
+## Sign-off
+
+Nothing on a real number until this is filled:
+
+```
+Pilot go-live sign-off
+Client:            ______________________   Date: __________
+Routing approved:  [ ]
+Storage approved:  [ ]
+Privacy wording:   [ ]
+Emergency wording: [ ]
+Trust page:        [ ]
+Mute list:         [ ]
+```
