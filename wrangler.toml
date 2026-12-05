@@ -1,0 +1,23 @@
+name = "home-visit-bot"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# D1 database. Create it with:
+#   npx wrangler d1 create home-visit-bot
+# then paste the returned database_id here.
+[[d1_databases]]
+binding = "DB"
+database_name = "home-visit-bot"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# Reminder sweep. Runs every 10 minutes; it only sends anything when
+# REMINDERS_ENABLED is "true" and a request has a confirmed visit time.
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+BOT_NAME = "مساعد الزيارات المنزلية"
+DEFAULT_LANGUAGE = "ar-EG"
+REMINDERS_ENABLED = "false"
+GROQ_MODEL = "llama-3.3-70b-versatile"
