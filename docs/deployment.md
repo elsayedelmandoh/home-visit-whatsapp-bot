@@ -43,13 +43,29 @@ The deploy prints the URL, `https://home-visit-bot.<account>.workers.dev`.
 ## 5. Going live on the provider's own number
 
 A number registered for Cloud API cannot stay in the normal WhatsApp app. Coexistence keeps both: the
-number must be on the WhatsApp Business app (2.24.17+) and onboarded through Embedded Signup with
-`featureType: whatsapp_business_app_onboarding`. Meta's doc lists Solution Partner or Tech Provider as a
-requirement, and the self-serve path for a business's own number is undocumented. Two honest options:
+number stays on the WhatsApp Business app, which keeps working for one-to-one chats, while Cloud API sends
+alongside it on the same number. Messages are mirrored between the two and up to six months of chat history
+is synced.
 
-- **Second number for the bot.** Free, simple, no risk to her current chats.
-- **Coexistence on her number.** One place for everything, fiddly setup, disables disappearing messages
-  and broadcast lists, unlinks companion devices.
+What Meta's current doc says about it
+([Onboard WhatsApp Business app users](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users)):
+
+- the business's number must be on the WhatsApp Business app 2.24.17 or higher, not the normal WhatsApp app;
+- the integrator must already be a **Solution Partner or Tech Provider** - coexistence runs through Embedded
+  Signup with `featureType: whatsapp_business_app_onboarding`, so it is a partner feature, not a switch a
+  business can flip in its own dashboard;
+- throughput on a coexisting number is fixed at 20 messages per second;
+- companion and linked devices are unlinked during onboarding and have to be re-linked;
+- subscribe the webhook to `smb_message_echoes`, plus `account_update`, `history` and `smb_app_state_sync`;
+- messages sent from the WhatsApp Business app stay free, Cloud API messages are billed, and the 24-hour
+  customer service window applies only to Cloud API.
+
+Two honest options:
+
+- **Second number for the bot.** Free, simple, no risk to her current chats, works today on the self-serve
+  Cloud API path.
+- **Coexistence on her number.** One place for everything, but it needs a partner account, a move from
+  WhatsApp to the WhatsApp Business app (take a chat backup first), and it unlinks her companion devices.
 
 Development and testing happen on the test number, so this decision never blocks the build.
 
