@@ -4,7 +4,7 @@ The bot stays on Meta's test number, with synthetic cases only, until every line
 "Cleared" means the item is implemented, verified in the deployed worker, and, where it touches a patient
 or the client, approved by the client. Nothing goes live on a real number before he signs the list.
 
-Status at the last update: 6 of 8 cleared, 2 waiting on the client.
+Status at the last update: 6 of 9 cleared, 3 waiting on the client.
 
 | # | Gate | Status | Evidence |
 |---|---|---|---|
@@ -15,7 +15,8 @@ Status at the last update: 6 of 8 cleared, 2 waiting on the client.
 | 5 | Explicit: no triage, no diagnosis, no medical advice | Cleared in code, limitation needs the client's acknowledgement | `src/messages.ts` `emergencyPatient`, "What the bot is not" below |
 | 6 | Retention and deletion defined | Cleared | `purgeOldData`, patient `امسح بياناتي`, provider `امسح <رقم>` |
 | 7 | Client approves routing, storage, and any public photo or qualification | **Waiting on the client** | sign-off block below |
-| 8 | Live number only after 1-7 | **In force** | test number only |
+| 8 | Business verification, done by the client | **Waiting on the client** (not a blocker to start; it caps the messaging limit) | `docs/deployment.md`, Meta messaging-limits doc |
+| 9 | Live number only after 1-8 | **In force** | test number only |
 
 ## 1. Signature validation
 
@@ -119,7 +120,23 @@ The client confirms, in writing, before a real number goes live:
 - [ ] any photo, qualification, area list or service list published on the trust page;
 - [ ] the mute list of family numbers.
 
-## 8. How to verify the live worker
+## 8. Business verification (the client's step)
+
+Her account is not verified, and that is her task, not ours: Meta Business Suite / Security Center, her own
+documents, days rather than minutes.
+
+What it does and does not gate, as Meta documents it today:
+
+- it does **not** block going live: a new business portfolio can reach 250 unique users per rolling 24 hours
+  outside the customer service window, which is far above this pilot's volume;
+- it **does** cap growth: verification is one of the paths that raises the limit to 2,000, and automatic
+  scaling goes up from there;
+- it is also a precondition for partner-only features, coexistence included.
+
+Patients start the conversation, so the bot's replies sit inside the 24-hour customer service window and are
+not what the limit counts. The alert sent to the provider while her window is closed is the traffic that can.
+
+## 9. How to verify the live worker
 
 ```bash
 BASE=https://home-visit-bot.<account>.workers.dev
@@ -152,4 +169,5 @@ Privacy wording:   [ ]
 Emergency wording: [ ]
 Trust page:        [ ]
 Mute list:         [ ]
+Business verification (her side, her timeline): [ ]
 ```
