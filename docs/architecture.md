@@ -52,6 +52,29 @@ One row per contact in `sessions`:
 A finished flow becomes a row in `requests`: new -> confirmed / cancelled -> done. The bot never writes
 `confirmed`; only the provider's "تم <id>" does.
 
+## Who the operator is
+
+There is one check and only one: the phone number a message arrives from, compared to `PROVIDER_WA_ID` on the
+last nine digits (`sameNumber`). No password, no token. Whoever holds that WhatsApp number can issue operator
+commands, which is why it has to be a number she controls.
+
+The bot's own number cannot be that number. WhatsApp refuses a send from a number to itself, and no inbound
+message can arrive from the number the bot is sending as. When the bot runs on the provider's own number -
+patients keep the number they already know - she needs a **second WhatsApp number** for two jobs:
+
+1. receiving the request and emergency alerts;
+2. sending the operator commands: `رد <id> <النص>`, `تم <id> <السعر>`, `الغاء <id>`, `ايقاف`, `تشغيل`,
+   `امسح <رقم>`.
+
+That second number is also where her personal WhatsApp ends up, since the first one becomes the business
+number. `BOT_WA_NUMBER` holds the bot's number so the code can catch a misconfiguration: if
+`PROVIDER_WA_ID` and `BOT_WA_NUMBER` match, the alert path skips WhatsApp and `/health` reports
+`alerts.provider_is_bot_number: true`.
+
+With nothing but the phone holding her old number, the bot still answers patients, but no alert can reach her
+and no command can arrive. `PROVIDER_WA_ID` stays unset until the second number exists, and `/health` shows
+`alerts.provider_number: false`.
+
 ## Alert delivery
 
 An alert has to reach the provider even when she has not written to the bot recently, because Cloud API only

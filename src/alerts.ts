@@ -10,10 +10,13 @@
  */
 
 import { getSetting, logMessage } from './db';
+import { sameNumber } from './triage';
 import { sendTemplate, sendText, type WaEnv } from './whatsapp';
 
 export interface AlertEnv extends WaEnv {
   PROVIDER_WA_ID?: string;
+  /** The bot's own number. WhatsApp refuses a send from a number to itself. */
+  BOT_WA_NUMBER?: string;
   ALERT_TEMPLATE_NAME?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
@@ -25,7 +28,11 @@ export async function alertProvider(env: AlertEnv, db: D1Database, text: string,
   const provider = env.PROVIDER_WA_ID;
   await logMessage(db, waId, 'alert', text);
 
-  if (provider) {
+  // A number cannot message itself: when the bot runs on the provider's own number,
+  // that number cannot also be where alerts are delivered.
+  const providerIsBot = Boolean(provider && env.BOT_WA_NUMBER && sameNumber(provider, env.BOT_WA_NUMBER));
+
+  if (provider && !providerIsBot) {
     const lastInbound = Number((await getSetting(db, 'provider_last_inbound_at')) ?? 0);
     const windowOpen = Date.now() - lastInbound < 24 * 60 * 60 * 1000;
     try {

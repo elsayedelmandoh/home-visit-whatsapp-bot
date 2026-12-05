@@ -25,6 +25,8 @@ export interface Env extends AlertEnv {
   RETENTION_DAYS_LOG?: string;
   RETENTION_DAYS_EMERGENCY?: string;
   RETENTION_DAYS_REQUEST?: string;
+  /** The bot's own WhatsApp number, used to catch a provider number that is the bot itself. */
+  BOT_WA_NUMBER?: string;
   BOT_NAME?: string;
   REMINDERS_ENABLED?: string;
   GROQ_MODEL?: string;
@@ -105,6 +107,9 @@ export default {
       // the provider when her own 24-hour window is closed.
       const alerts = {
         provider_number: Boolean(env.PROVIDER_WA_ID),
+        provider_is_bot_number: Boolean(
+          env.PROVIDER_WA_ID && env.BOT_WA_NUMBER && sameNumber(env.PROVIDER_WA_ID, env.BOT_WA_NUMBER),
+        ),
         template: Boolean(env.ALERT_TEMPLATE_NAME),
         telegram: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
         independent_of_window: Boolean(env.ALERT_TEMPLATE_NAME || (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID)),

@@ -84,6 +84,14 @@ Until step 2 is confirmed, nothing touches that number: no registration, no test
 webhook pointed at it. Meta's test number and the two test recipients are enough to finish the build and the
 dry run.
 
+### The operator channel needs its own number
+
+Because the bot's number is her number, the alert and command channel cannot be that number: a number cannot
+message itself, and no inbound message can arrive from the number the bot sends as. So the pilot needs a second
+WhatsApp number for her - the line her personal WhatsApp moves to anyway - and that number goes into
+`PROVIDER_WA_ID`. Until it exists, `PROVIDER_WA_ID` stays unset and `/health` reports
+`alerts.provider_number: false`.
+
 ### Business verification
 
 The client's WhatsApp account is not verified today, which settles the coexistence question for the pilot:
