@@ -146,13 +146,26 @@ npm run typecheck
 
 Pilot build, deployed and running.
 
-- Live: Cloudflare Worker `home-visit-bot` on the free plan with a D1 database, HTTPS, health check,
-  the 10-minute cron sweep, and the dry-run endpoint for testing without WhatsApp.
+- Live: Cloudflare Worker `home-visit-bot` on the free plan at
+  `https://home-visit-bot.elsayedelmandoh.workers.dev`, D1 `home-visit-bot`
+  (`e745e081-8f0d-4f02-abc6-4500a882b2e9`, WNAM), HTTPS, `GET /health`, a 10-minute cron sweep, and the
+  dry-run endpoint for testing without WhatsApp.
+- Secrets on the worker: `VERIFY_TOKEN`, `SIM_KEY`, `BOT_WA_NUMBER`.
+- Secrets still missing: `APP_SECRET`, `WHATSAPP_TOKEN`, `PHONE_NUMBER_ID`, `PROVIDER_WA_ID`, and optionally
+  `ALERT_TEMPLATE_NAME` or `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`.
 - Tested: 41 unit tests plus typecheck in CI, and a full dry-run conversation against the deployed worker.
-- Gated: the bot stays on the test number with synthetic cases until `docs/production-checklist.md` is
-  cleared and the client signs it.
-- Not done yet: the Meta app and the WhatsApp test number (needs the account owner's login), the number
-  decision, the provider's remaining answers, and the trust page.
+- Gated: the bot stays on Meta's test number with synthetic cases until `docs/production-checklist.md` is
+  cleared and the client signs it. Until `APP_SECRET` is set, every webhook POST answers `503` by design.
+
+What is pending, in order:
+
+1. The Meta app: `docs/meta-app-setup-ar.md` is the click path; it yields the test number, the phone number
+   id, the permanent token and the app secret.
+2. A second WhatsApp number for the provider, for alerts and operator commands - her own number is the bot's
+   number and cannot message itself (`docs/architecture.md`, "Who the operator is").
+3. The owner's backup of her WhatsApp chats, before her number is registered at all.
+4. An approved utility template or Telegram, so an alert can leave the 24-hour window.
+5. The client sign-off block in `docs/production-checklist.md`.
 
 ## Licence
 
