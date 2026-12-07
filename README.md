@@ -170,3 +170,7 @@ What is pending, in order:
 ## Licence
 
 Private pilot code. Not for redistribution.
+
+## Author
+
+Elsayed Elmandoh - NLP/LLM Engineer - [elsayedelmandoh.github.io](https://elsayedelmandoh.github.io/)
