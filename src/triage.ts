@@ -32,7 +32,7 @@ export function normalizeArabic(input: string): string {
     .trim();
 }
 
-/** Keep digits only, so +20 106 789 3405 and 01000000001 can be compared. */
+/** Keep digits only, so +20 100 000 0001 and 01000000001 can be compared. */
 export function normalizePhone(input: string): string {
   const digits = input.replace(/\D/g, '');
   if (digits.startsWith('00')) return digits.slice(2);
