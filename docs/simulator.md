@@ -34,9 +34,14 @@ The answer carries the reply text, the new state, the collected request data and
   "state": "service",
   "data": {},
   "replies": ["أهلاً بيك 🌿 ...", "الخدمة إيه؟ ..."],
-  "alerts": []
+  "alerts": [],
+  "outbox": [{ "to": "+201000000001", "text": "أهلاً بيك 🌿 ..." }]
 }
 ```
+
+`outbox` is the same replies with the number each one was addressed to. It matters once the provider
+is the one writing: `رد 12 السعر 150` produces two messages, one to the patient and one back to her,
+and `replies` alone cannot tell them apart.
 
 Send the next message from the same `from` number to continue the same conversation. `state` tells you
 where the flow is (`idle`, `service`, `area`, `outside_confirm`, `address`, `phone`, `time`).
@@ -57,6 +62,12 @@ curl -s .../dev/reset -H "x-sim-key: $SIM_KEY" -H 'content-type: application/jso
 
 That deletes the sessions, requests, log rows and emergencies for that number, so the test number can be
 reused and the pilot database stays clean.
+
+## The local demo runs on this route
+
+`npm run demo` starts a server that loads the Worker's entry point and calls it with
+`/dev/simulate`, so the demo page shows the same output this `curl` does - with no Worker deployed
+and no account. See the "Demo mode" section of the [README](../README.md#demo-mode-the-bot-without-whatsapp).
 
 ## What it cannot do
 

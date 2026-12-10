@@ -7,14 +7,16 @@ npm test
 npm run typecheck
 ```
 
-25 tests, no network, no WhatsApp, no database:
+41 tests, no network, no WhatsApp, no database:
 
-- `test/triage.test.ts` (18): Arabic normalisation, eight emergency phrasings, negations
+- `test/triage.test.ts` (20): Arabic normalisation, eight emergency phrasings, negations
   ("مفيش نزيف", "من غير تشنج"), ordinary booking words that must not alarm, price vs booking intent,
   area matching with spelling variants, phone matching across local and international forms.
-- `test/flow.test.ts` (7): a full booking from first message to request, the price question never
+- `test/flow.test.ts` (9): a full booking from first message to request, the price question never
   producing a number, out-of-area logging, cancelling mid-flow, an emergency interrupting a booking,
-  a negated symptom continuing as a normal booking.
+  a negated symptom continuing as a normal booking, name extraction from the address answer.
+- `test/sim.test.ts` (7): the dry-run key guard and the reset deleting every table a run writes to.
+- `test/whatsapp.test.ts` (5): the signature check.
 
 The flow is pure, which is why the whole dialogue is testable in milliseconds.
 

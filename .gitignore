@@ -11,3 +11,4 @@ coverage/
 # Filled trust page: generated, contains the client data, never committed.
 site/out/
 provider.json
+demo/out/
