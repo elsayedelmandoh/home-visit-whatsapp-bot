@@ -25,6 +25,12 @@ import { safeEqual } from './whatsapp';
 export interface Sink {
   replies: string[];
   alerts: string[];
+  /**
+   * The same replies with the number each one was addressed to. A provider
+   * command produces two (one to the patient, one back to her), so a dry run
+   * that only kept `replies` could not tell them apart.
+   */
+  outbox?: Array<{ to: string; text: string }>;
 }
 
 export interface SimEnv {

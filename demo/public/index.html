@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>بوت الزيارات المنزلية — عرض تجريبي</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span> بوت الزيارات المنزلية</div>
+      <div class="chip">عرض تجريبي · بيانات وهمية · من غير رقم واتساب</div>
+    </div>
+
+    <main class="stage">
+      <section class="phone provider" id="phone-provider">
+        <header class="ph-head">
+          <div class="avatar">🔔</div>
+          <div class="who">
+            <b>الطلبات</b>
+            <span>مقدمة الخدمة</span>
+          </div>
+          <div class="badge" id="provider-badge">0</div>
+        </header>
+        <div class="ph-body" id="provider-chat"></div>
+        <footer class="ph-foot">
+          <div class="composer" id="provider-composer" contenteditable="true" data-placeholder="اكتب أمر…"></div>
+          <button class="send" id="provider-send" tabindex="-1">➤</button>
+        </footer>
+      </section>
+
+      <section class="phone patient" id="phone-patient">
+        <header class="ph-head">
+          <div class="avatar">🌿</div>
+          <div class="who">
+            <b>مساعد الزيارات المنزلية</b>
+            <span>متصل</span>
+          </div>
+        </header>
+        <div class="ph-body" id="patient-chat"></div>
+        <footer class="ph-foot">
+          <div class="composer" id="patient-composer" contenteditable="true" data-placeholder="اكتب رسالة…"></div>
+          <button class="send" id="patient-send" tabindex="-1">➤</button>
+        </footer>
+      </section>
+    </main>
+
+    <footer class="caption" id="caption">
+      <span class="num" id="caption-num">١</span>
+      <span class="text" id="caption-text">البوت بيجمع الطلب سؤال ورا سؤال</span>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>

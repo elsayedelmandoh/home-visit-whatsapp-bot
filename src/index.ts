@@ -81,7 +81,7 @@ export default {
       }
 
       if (!input.text) return jsonResponse({ error: 'text is required' }, 400);
-      const sink: Sink = { replies: [], alerts: [] };
+      const sink: Sink = { replies: [], alerts: [], outbox: [] };
       await handleInbound(env, input.from, input.name, { type: 'text', text: { body: input.text } }, sink);
       const session = await db.getSession(env.DB, input.from);
       return jsonResponse({
@@ -91,6 +91,7 @@ export default {
         data: session?.data ?? {},
         replies: sink.replies,
         alerts: sink.alerts,
+        outbox: sink.outbox ?? [],
       });
     }
 
@@ -201,8 +202,10 @@ async function loadConfig(env: Env): Promise<ProviderConfig> {
 async function reply(env: Env, to: string, bodies: string[], sink?: Sink): Promise<void> {
   for (const body of bodies) {
     if (!body.trim()) continue;
-    if (sink) sink.replies.push(body);
-    else await sendText(env, to, body);
+    if (sink) {
+      sink.replies.push(body);
+      sink.outbox?.push({ to, text: body });
+    } else await sendText(env, to, body);
     await db.logMessage(env.DB, to, 'out', body);
   }
 }
