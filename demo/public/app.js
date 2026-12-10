@@ -100,6 +100,9 @@ function bumpBadge(danger) {
 /* ---------- API ---------- */
 
 async function api(path, body) {
+  // The static build (demo/browser) answers these in the page, with no server.
+  if (window.__demoBridge) return window.__demoBridge.handle(path, body);
+
   const response = await fetch(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -289,7 +292,8 @@ function wireComposer(composer, phone) {
 }
 
 async function boot() {
-  await fetch('/api/reset', { method: 'POST' });
+  if (window.__demoBridge) await window.__demoBridge.ready;
+  await api('/api/reset');
 
   if (SCENE) {
     await scenes[SCENE]?.();
