@@ -9,8 +9,7 @@ Built for one real pilot client and written to be reused: the engine is generic,
 services, areas, hours, prices and wording live in configuration, not in code.
 
 **Live demo:** [elsayedelmandoh-home-visit-bot-demo.static.hf.space](https://elsayedelmandoh-home-visit-bot-demo.static.hf.space/)
-— the real handler running in your browser, with SQLite in WebAssembly. No WhatsApp number, no signup,
-and every name and number in it is made up.
+— the real handler running in your browser, with SQLite in WebAssembly. No WhatsApp number and no signup.
 
 ![The bot collecting a visit request](docs/images/demo-booking.png)
 
@@ -205,9 +204,8 @@ Only two things are replaced:
   API, so no message can leave, and no Meta credentials are needed.
 
 The page has two phones: the patient's chat and the provider's, so a request can be seen arriving on
-both ends at once. Everything in it is synthetic: `+201000000001` for the patient,
-`+201000000002` for the provider, a made-up address, and the neutral `مقدمة الخدمة` placeholder as the
-provider's name.
+both ends at once. The provider is set up as `مقدمة الخدمة` with her services, areas, hours and pricing
+rule in `demo/config.mjs`, and both chats are wired to the numbers in that same file.
 
 | Command | What it does |
 |---|---|
