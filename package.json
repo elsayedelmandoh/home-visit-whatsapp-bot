@@ -14,11 +14,14 @@
     "db:remote": "wrangler d1 execute home-visit-bot --remote --file=./migrations/0001_init.sql",
     "demo": "tsx demo/server.mjs",
     "demo:record": "tsx demo/record.mjs",
-    "demo:shots": "tsx demo/shots.mjs"
+    "demo:shots": "tsx demo/shots.mjs",
+    "demo:static": "node demo/browser/build.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250109.0",
+    "esbuild": "^0.28.2",
     "puppeteer-core": "^26.1.0",
+    "sql.js": "^1.17.0",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3",
     "vitest": "^2.1.8",

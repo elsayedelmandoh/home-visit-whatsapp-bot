@@ -8,6 +8,10 @@ schedule it herself.
 Built for one real pilot client and written to be reused: the engine is generic, and the client's
 services, areas, hours, prices and wording live in configuration, not in code.
 
+**Live demo:** [elsayedelmandoh-home-visit-bot-demo.static.hf.space](https://elsayedelmandoh-home-visit-bot-demo.static.hf.space/)
+— the real handler running in your browser, with SQLite in WebAssembly. No WhatsApp number, no signup,
+and every name and number in it is made up.
+
 ![The bot collecting a visit request](docs/images/demo-booking.png)
 
 ```
@@ -210,6 +214,11 @@ provider's name.
 | `npm run demo` | the interactive demo: type as the patient on the right, or send her commands from the left |
 | `npm run demo:shots` | replays five scenes and writes the screenshots in `docs/images/` |
 | `npm run demo:record` | records the whole scripted demo to `demo/out/home-visit-bot-demo.mp4` |
+| `npm run demo:static` | builds the server-free demo (the live one above) into `demo/browser/out` |
+
+The live demo is the same handler with no server at all: `demo/browser/bridge.ts` bundles
+`src/index.ts` for the page, `demo/d1.mjs`'s job is done by `demo/browser/d1-sqljs.ts` over sql.js, and
+`npm run demo:static` writes a folder of plain files that any static host can serve.
 
 The recording is a real screen capture of the page (Chrome's screencast), not a re-render:
 [docs/images/home-visit-bot-demo.mp4](docs/images/home-visit-bot-demo.mp4).

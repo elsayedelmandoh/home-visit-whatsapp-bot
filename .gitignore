@@ -12,3 +12,6 @@ coverage/
 site/out/
 provider.json
 demo/out/
+
+# static demo build output
+demo/browser/out/
