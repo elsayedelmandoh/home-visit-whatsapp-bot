@@ -13,6 +13,8 @@ provider's services, areas, hours, prices and wording live in configuration, not
 
 ![The bot collecting a visit request](docs/images/demo-booking.png)
 
+![The two phones side by side: the five questions answered in Arabic, and the finished request arriving on the provider's phone](docs/images/home-visit-bot-card.png)
+
 ```
 patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 (state, requests, log)
                                               │
