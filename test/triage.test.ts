@@ -55,11 +55,11 @@ describe('keywordTriage', () => {
 });
 
 describe('areaMatch', () => {
-  const areas = ['المدينة', 'منطقة أخرى'];
+  const areas = ['مدينة نصر', 'المعادي'];
 
   it('matches spelling variants', () => {
-    expect(areaMatch('المنطقة', areas)).toBe('المدينة');
-    expect(areaMatch('مدينه المنطقة', areas)).toBe('المدينة');
+    expect(areaMatch('نصر', areas)).toBe('مدينة نصر');
+    expect(areaMatch('مدينه نصر', areas)).toBe('مدينة نصر');
   });
 
   it('returns null outside the coverage', () => {

@@ -9,7 +9,7 @@ under the key `provider_config`, merged on top of the defaults in `src/config.ts
 {
   "displayName": "مقدمة الخدمة",
   "services": ["حقن", "غيار على جرح", "محاليل", "قسطرة", "سحب عينات", "قياس ضغط وسكر", "متابعة حالة"],
-  "areas": ["المدينة", "منطقة أخرى"],
+  "areas": ["مدينة نصر", "المعادي"],
   "busyWindows": [{ "start": "08:00", "end": "14:00", "label": "شيفت" }],
   "paymentMethods": ["كاش", "إنستاباي"],
   "emergencyNumber": "123",

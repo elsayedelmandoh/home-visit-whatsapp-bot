@@ -6,8 +6,8 @@ methods. The bot links it in the confirmation message when `trustProfileUrl` is 
 
 ## Why the template carries no real data
 
-The repository is private, but a public page is public. The client's name, photo and phone number stay out
-of the repository entirely: `site/index.html` holds `{{PLACEHOLDER}}` tokens only, and the filled page is
+The repository is public, and a public page is public. The provider's name, photo and phone number stay
+out of the tracked files: `site/index.html` holds `{{PLACEHOLDER}}` tokens only, and the filled page is
 generated at deploy time into `site/out/`, which is gitignored.
 
 ## Fill it
@@ -27,7 +27,7 @@ node site/fill.mjs provider.json
   "experienceYears": "… سنين",
   "photoUrl": "https://…/photo.jpg",
   "services": ["حقن", "غيار على جرح"],
-  "areas": ["المدينة", "المنطقة"],
+  "areas": ["مدينة نصر", "المعادي"],
   "paymentMethods": ["كاش", "إنستاباي"],
   "pricePolicy": "السعر بيتحدد لكل حالة، وهنبلغك قبل الزيارة.",
   "emergencyNumber": "123",
@@ -50,7 +50,7 @@ npx wrangler pages deploy site/out --project-name home-visit-trust
 The first deploy prints the `*.pages.dev` address. The API token needs Cloudflare's Pages permission, and
 creating the project the first time also asks for User > Memberships > Read; if the token does not carry
 them, create the Pages project once in the Cloudflare dashboard and deploy into it afterwards. Point a custom domain at it later if the provider has
-one. GitHub Pages is the other option, but it needs the repository to be public, which this one is not.
+one. GitHub Pages is the other option, and it works here because this repository is public.
 
 ## Wire it to the bot
 

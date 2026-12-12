@@ -5,8 +5,8 @@ It answers patients the moment they write, sorts emergencies from ordinary reque
 complete visit request in five short questions, and hands it to the provider so she can price and
 schedule it herself.
 
-Built for one real pilot client and written to be reused: the engine is generic, and the client's
-services, areas, hours, prices and wording live in configuration, not in code.
+Built as a pilot for a home-visit provider and written to be reused: the engine is generic, and a
+provider's services, areas, hours, prices and wording live in configuration, not in code.
 
 **Live demo:** [elsayedelmandoh-home-visit-bot-demo.static.hf.space](https://elsayedelmandoh-home-visit-bot-demo.static.hf.space/)
 — the real handler running in your browser, with SQLite in WebAssembly. No WhatsApp number and no signup.
@@ -26,11 +26,12 @@ patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 
 The bot is complete and it runs: the engine, the flow, the alerts, the storage, 41 tests, and a
 demo that drives the same handler without WhatsApp. What it does not have is a phone number.
 
-**The number is an open decision, and it is hers to make.** The provider wants the bot on the
-WhatsApp number her patients already know, but a number connected to the Cloud API cannot also be
-used in the WhatsApp app, so putting the bot there would take her WhatsApp away. The alternatives
-are a second number for the bot, or a Meta partner arrangement (coexistence) that keeps both on one
-number. None of it is decided, so nothing has been registered, and her number has not been touched.
+**A number is the one thing missing, and it is the provider's decision.** A provider usually wants
+the bot on the WhatsApp number patients already know, but a number connected to the Cloud API cannot
+also be used in the WhatsApp app, so putting the bot there would take that WhatsApp away. The
+alternatives are a second number for the bot, or a Meta partner arrangement (coexistence) that keeps
+both on one number. Nothing has been registered and no number has been touched, so the bot runs in
+dry run only.
 See [The open question: the number](#the-open-question-the-number).
 
 ## What it does
@@ -70,7 +71,7 @@ who, how to reach them, when.
 |---|---|---|---|
 | 0 | Greeting: who it is, that the provider sets the price and time, the emergency instruction, and what happens to their data | anything that reads like a request | only on the first message from a number |
 | 1 | `الخدمة إيه؟ (حقنة، غيار على جرح، محلول، قسطرة، سحب عينات، قياس ضغط وسكر، متابعة)` | `حقنة عضل` | free text, stored as-is |
-| 2 | `المنطقة إيه؟` | `المنطقة` | matched against the covered areas, see [out of area](#out-of-area) |
+| 2 | `المنطقة إيه؟` | `نصر` | matched against the covered areas, see [out of area](#out-of-area) |
 | 3 | `العنوان بالتفصيل: العمارة والدور والشقة، واسم المريض.` | `شارع النيل، عمارة ١٢، الدور التالت، شقة ٥، الاسم محمود` | the name is pulled out of the address answer when the patient writes it |
 | 4 | `رقم تليفون للتواصل؟ لو هو نفس الرقم اللي بتبعت منه اكتب "نفس الرقم". (+2010…)` | `نفس الرقم` or a number | digits are kept, anything else is stripped |
 | 5 | `الميعاد اللي يناسبك إمتى؟ (ملحوظة: … مش متاحة من 08:00–14:00، إلا في الطوارئ)` | `بكرة بعد العصر حوالي ٤` | free text, stored as-is |
@@ -120,12 +121,12 @@ add an emergency the keywords missed; it can never clear one. Details and the wo
 
 ## Out of area
 
-The covered areas are configuration. Matching is fuzzy on purpose (`المنطقة` matches `المدينة`, and
+The covered areas are configuration. Matching is fuzzy on purpose (`نصر` matches `مدينة نصر`, and
 Arabic spelling variants are normalised first), because patients do not type a list entry.
 
 If the area does not match, the bot says so, names the covered areas, and offers two ways forward:
 
-> معلش، "الإسكندرية" بره المناطق اللي بنغطيها (المدينة، المنطقة).
+> معلش، "الإسكندرية" بره المناطق اللي بنغطيها (مدينة نصر، المعادي).
 > لو حابب أسجل الطلب عشان تتواصل معاك لو النطاق اتوسّع، اكتب "سجّل".
 > ولو عايز تكمل على منطقتك، اكتب "كمّل".
 
@@ -304,7 +305,7 @@ Everything client-specific is a `provider_config` row in `settings`, not a file:
 {
   "displayName": "مقدمة الخدمة",
   "services": ["حقن", "غيار على جرح", "محاليل"],
-  "areas": ["المدينة", "المنطقة"],
+  "areas": ["مدينة نصر", "المعادي"],
   "busyWindows": [{ "start": "08:00", "end": "14:00", "label": "شيفت" }],
   "paymentMethods": ["كاش", "إنستاباي"],
   "emergencyNumber": "123",
@@ -323,8 +324,8 @@ the defaults, and how to set it on a deployment are in [docs/configuration.md](d
   configurable.
 - A patient can write `امسح بياناتي` at any time and every row about them is deleted.
 - No medical history and no images are collected. Photos are acknowledged and dropped.
-- The trust page is filled from a gitignored file, so the client's name, photo and number never enter
-  the repository. Details: [docs/data-and-privacy.md](docs/data-and-privacy.md).
+- The trust page is filled from a gitignored file, so the provider's name, photo and number never
+  enter the tracked files. Details: [docs/data-and-privacy.md](docs/data-and-privacy.md).
 
 ## What is deliberately not built yet
 
@@ -345,9 +346,9 @@ the defaults, and how to set it on a deployment are in [docs/configuration.md](d
 
 This is the one thing blocking a launch, and it is not a technical decision.
 
-A WhatsApp number can be connected to the Cloud API, or used in the WhatsApp app, but not both. The
-provider has used her number with patients for years and does not want to give it up, which is
-reasonable: it is the number on her business cards.
+A WhatsApp number can be connected to the Cloud API, or used in the WhatsApp app, but not both. A
+provider who has answered patients on one number for years is unlikely to want to give it up, and
+that is reasonable: it is the number on her business cards.
 
 The options, as they stand:
 
@@ -355,20 +356,24 @@ The options, as they stand:
    reach the bot on a new number. Cheapest and safest, but the bot is not where her patients already
    are, so it has to be promoted.
 2. **Her number moves to the bot.** The bot answers on the number everyone knows. She loses WhatsApp
-   on that number and would work from the bot's commands, or from another app. This is what she asked
-   for, and it is the one that needs her chats backed up first.
+   on that number and would work from the bot's commands, or from another app. This is the one that
+   needs her chats backed up first.
 3. **Coexistence through a Meta partner.** Her number stays in the app while the API answers on the
    same number. Meta only enables this for some accounts and only through a partner provider, which
    costs a monthly fee that does not fit this price point.
 
-Nothing has been registered, no number has been touched, and no Meta app has been pointed at her
-account. Until she decides, the bot runs in dry run only. When she does, the work is: back up her
-chats, register the chosen number, set `PROVIDER_WA_ID` to a number that is not the bot's own, and
+Nothing has been registered and no Meta app has been pointed at a real account. The bot runs in dry
+run only. When a provider decides, the work is: back up her chats, register the chosen number, set
+`PROVIDER_WA_ID` to a number that is not the bot's own, and
 clear [docs/production-checklist.md](docs/production-checklist.md).
 
-## Licence
+## Licence and status
 
-Private pilot code. Not for redistribution.
+A working pilot, published as part of [Elsayed Elmandoh's portfolio](https://elsayedelmandoh.github.io/).
+It runs in dry run only: no WhatsApp number is registered, nothing is sent to Meta, and every reply in
+the live demo comes from the same handler against a local database.
+
+MIT. See [LICENSE](LICENSE).
 
 ## Author
 

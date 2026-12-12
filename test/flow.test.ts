@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultConfig, type ProviderConfig } from '../src/config';
 import { extractName, newSession, step, type Session } from '../src/flow';
 
-const config: ProviderConfig = { ...defaultConfig, areas: ['المدينة'], displayName: 'مقدمة الخدمة' };
+const config: ProviderConfig = { ...defaultConfig, areas: ['مدينة نصر'], displayName: 'مقدمة الخدمة' };
 
 function run(messages: string[], session: Session = newSession('201000000001')) {
   let current = session;
@@ -24,7 +24,7 @@ describe('booking flow', () => {
     const result = run([
       'مساء الخير، عايزة حقنة لبابا بكرة بعد العصر',
       'حقنة عضل',
-      'المنطقة',
+      'نصر',
       'شارع الجيش، عمارة ٥، الدور التاني، شقة ٧، الاسم محمد',
       'نفس الرقم',
       'بكرة بعد العصر حوالي ٤',
@@ -33,7 +33,7 @@ describe('booking flow', () => {
     expect(result.session.state).toBe('idle');
     expect(result.request).toMatchObject({
       service: 'حقنة عضل',
-      area: 'المدينة',
+      area: 'مدينة نصر',
       phone: '201000000001',
       wantedTime: 'بكرة بعد العصر حوالي ٤',
       name: 'محمد',

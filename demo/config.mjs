@@ -19,7 +19,7 @@ export const NUMBERS = {
 export const providerConfig = {
   displayName: 'مقدمة الخدمة',
   services: ['حقن', 'غيار على جرح', 'محاليل', 'قسطرة', 'سحب عينات', 'قياس ضغط وسكر', 'متابعة حالة'],
-  areas: ['المدينة', 'المنطقة'],
+  areas: ['مدينة نصر', 'المعادي'],
   busyWindows: [{ start: '08:00', end: '14:00', label: 'شيفت' }],
   paymentMethods: ['كاش', 'إنستاباي'],
   emergencyNumber: '123',
