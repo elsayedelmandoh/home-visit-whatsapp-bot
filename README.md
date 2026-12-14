@@ -23,6 +23,10 @@ patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 
                                               └─ alert to the provider (WhatsApp / Telegram)
 ```
 
+## Demo
+
+Also on YouTube: [Home-visit booking bot — WhatsApp demo](https://youtu.be/Pw0ArebG30o).
+
 ## Where it stands
 
 The bot is complete and it runs: the engine, the flow, the alerts, the storage, 41 tests, and a
