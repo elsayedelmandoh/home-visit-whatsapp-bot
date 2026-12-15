@@ -20,11 +20,14 @@ handleInbound
    1. mark read
    2. muted number?            -> stop
    3. provider's own number?   -> operator command
-   4. keyword emergency?       -> alert + "call 123" (no booking)
-   5. paused / switched off?   -> stop (emergencies already handled)
-   6. optional LLM triage
-   7. flow.step() -> replies, next state, request?
-   8. send replies, save state, save request, alert provider
+   4. voice note?              -> download, transcribe, emergency check on the
+                                  transcript, reply "فهمت: ...", then treat the
+                                  transcript as the patient's message
+   5. keyword emergency?       -> alert + "call 123" (no booking)
+   6. paused / switched off?   -> stop (emergencies already handled)
+   7. optional LLM triage
+   8. flow.step() -> replies, next state, request?
+   9. send replies, save state, save request, alert provider
 
 Cron (every 10 minutes)
    1. emergencies unacknowledged for 3+ minutes -> escalate
@@ -63,8 +66,8 @@ message can arrive from the number the bot is sending as. When the bot runs on t
 patients keep the number they already know - she needs a **second WhatsApp number** for two jobs:
 
 1. receiving the request and emergency alerts;
-2. sending the operator commands: `رد <id> <النص>`, `تم <id> <السعر>`, `الغاء <id>`, `ايقاف`, `تشغيل`,
-   `امسح <رقم>`.
+2. sending the operator commands: `رد <id> <النص>`, `تم <id> <السعر> <اليوم/الشهر> <الساعة>`,
+   `الغاء <id>`, `ايقاف`, `تشغيل`, `امسح <رقم>`.
 
 That second number is also where her personal WhatsApp ends up, since the first one becomes the business
 number. `BOT_WA_NUMBER` holds the bot's number so the code can catch a misconfiguration: if
@@ -89,6 +92,25 @@ allows free-form messages inside a 24-hour window she opens by messaging first. 
 (`alerts.independent_of_window`). That has to be `true` before go-live; see
 `docs/production-checklist.md` gate 8b.
 
+## Voice notes
+
+`src/stt.ts` holds two free providers behind one `transcribe()`: Groq's `whisper-large-v3`, which takes
+WhatsApp's ogg as it arrives, and Cloudflare's `whisper-large-v3-turbo`, which needs no key but needs the
+`AI` binding. `STT_PROVIDER=auto` uses Groq when `GROQ_API_KEY` is set. The audio is fetched in two hops
+in `whatsapp.downloadMedia`, capped at 8 MB, transcribed, and dropped: nothing is stored. A transcription
+failure is not an error state, the patient is asked to write, which is what the bot did before the feature
+existed. Details: [voice-notes.md](voice-notes.md).
+
+## Calendar
+
+`src/calendar.ts` puts one interface in front of three clients: Google (service-account JWT, then the
+Calendar API), the bot's own `visits` table in D1, and off. A confirmed visit becomes one event; before
+writing, the bot reads what is already in that window and refuses a clash, naming the event that is
+there. A calendar that cannot be read or written confirms nothing, and she can still confirm without a
+time. `src/confirm.ts` owns the command parsing, the Cairo-time conversion and the outcome with the
+calendar injected, so the whole path is testable without Google. Details:
+[google-calendar.md](google-calendar.md).
+
 ## Failure behaviour
 
 - WhatsApp send fails: logged, turn ends, the patient's next message resumes from the stored state.
@@ -96,3 +118,6 @@ allows free-form messages inside a 24-hour window she opens by messaging first. 
 - No alert channel works: the alert is logged and the emergency stays open in `emergencies`, so the next
   cron sweep retries.
 - Cold start or redeploy: state lives in D1, so nothing is lost mid-conversation.
+- Transcription fails or is not configured: the patient is asked to write the message.
+- The calendar cannot be read or written: nothing is confirmed and she is told, and a confirm without a
+  time still works, so a broken calendar never blocks her.

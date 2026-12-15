@@ -19,7 +19,9 @@ provider's services, areas, hours, prices and wording live in configuration, not
 patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 (state, requests, log)
                                               │
                                               ├─ triage: emergency / booking / price / other
+                                              ├─ voice notes: ogg audio → text, then the same flow
                                               ├─ request capture (5 short questions)
+                                              ├─ confirmed visit → her Google Calendar
                                               └─ alert to the provider (WhatsApp / Telegram)
 ```
 
@@ -29,8 +31,8 @@ Also on YouTube: [Home-visit booking bot — WhatsApp demo](https://youtu.be/Pw0
 
 ## Where it stands
 
-The bot is complete and it runs: the engine, the flow, the alerts, the storage, 41 tests, and a
-demo that drives the same handler without WhatsApp. What it does not have is a phone number.
+The bot is complete and it runs: the engine, the flow, the alerts, the storage, voice notes, the
+calendar, 101 tests, and a demo that drives the same handler without WhatsApp. What it does not have is a phone number.
 
 **A number is the one thing missing, and it is the provider's decision.** A provider usually wants
 the bot on the WhatsApp number patients already know, but a number connected to the Cloud API cannot
@@ -44,6 +46,9 @@ See [The open question: the number](#the-open-question-the-number).
 
 - **Answers 24/7 in Egyptian Arabic**, in the provider's name, for anyone asking about work,
   including new numbers.
+- **Understands voice notes.** A patient can speak instead of typing: the audio is transcribed in
+  Egyptian Arabic, the bot repeats what it heard (`فهمت: ...`) before acting on it, and the conversation
+  continues exactly as if it had been typed. The recording itself is never stored.
 - **Triages every message.** Anything that sounds like an emergency is never booked: the patient gets
   an immediate "this needs urgent care" message with the ambulance number, and the provider gets an
   alert with the number and the original message. Any doubt counts as an emergency.
@@ -53,11 +58,16 @@ See [The open question: the number](#the-open-question-the-number).
   replies with the price and the time. That is her decision, not the bot's.
 - **Lets her answer through the bot.** She writes `رد <id> <text>` and the bot sends it to the patient
   on the same conversation, then goes quiet on that contact for 24 hours.
+- **Puts a confirmed visit in her calendar.** She confirms with a time (`تم 12 150 17/12 16:00`) and the
+  visit becomes an event on her Google Calendar. A slot that already has something in it is refused, with
+  the visit that is there named, instead of booking two patients at once.
 - **Never answers family and friends.** A mute list holds the numbers it must ignore.
 - **Tells patients what happens to their data** before asking anything, and deletes everything about
   them on the words "امسح بياناتي".
 - **Reminds patients** of a confirmed visit 24 hours and 1 hour before (off by default; see
   [Configuration](docs/configuration.md)).
+
+![A voice note, and the bot repeating what it heard before it acts on it](docs/images/demo-voice.png)
 
 ## What it never does
 
@@ -67,6 +77,8 @@ See [The open question: the number](#the-open-question-the-number).
 - It does not keep media. Photos a patient sends are acknowledged; the bot stores text only.
 - It does not diagnose, advise treatment or call a case safe. Its emergency keywords are a safety net
   that can miss cases, never a triage service.
+- It does not move, edit or delete an event already on her calendar, and it reads nothing outside the
+  window it is about to book.
 
 ## The conversation, question by question
 
@@ -148,7 +160,8 @@ she works from her own phone through the bot, by writing commands to it:
 
 | She writes | What happens |
 |---|---|
-| `تم 12 150 جنيه` | request 12 is marked confirmed with her note; the reminder window opens |
+| `تم 12 150 جنيه 17/12 16:00` | request 12 is confirmed and the visit is written to her calendar; a slot that already has an event is refused |
+| `تم 12 150 جنيه` | request 12 is marked confirmed with her note, with no calendar event; the reminder window opens |
 | `رد 12 السعر 150 جنيه والميعاد بكرة ٤` | her words go to the patient on the same conversation, and the bot goes quiet on that contact for 24 hours |
 | `الغاء 12` | the request is cancelled |
 | `حظر 01000000000` | that number is never answered again |
@@ -161,6 +174,8 @@ it and pauses the bot on that contact the same way. The Arabic guide written for
 
 ![The organised request as it reaches her phone](docs/images/demo-provider.png)
 
+![A confirmed visit written to the calendar, and a second visit refused for the same slot](docs/images/demo-calendar.png)
+
 ## Architecture
 
 | Piece | Choice | Why |
@@ -169,6 +184,8 @@ it and pauses the bot on that contact the same way. The Arabic guide written for
 | Storage | D1 (SQLite) | Same free plan, one binding, no external database |
 | Channel | WhatsApp Cloud API | Where the patients already are |
 | Understanding | Keyword rules + optional Groq LLM | Rules never fail; the model only adds emergencies, never removes one |
+| Speech | Groq Whisper, or Cloudflare Workers AI | Both free, no card; Groq takes WhatsApp's ogg as it arrives. [docs/voice-notes.md](docs/voice-notes.md) |
+| Calendar | Google Calendar API, service account | Free at this volume, no card, and she shares one calendar with it. [docs/google-calendar.md](docs/google-calendar.md) |
 | Alerts | WhatsApp (24h window) → utility template → Telegram | Cheapest working channel first, free push as the fallback |
 | Scheduling | Cron trigger every 10 minutes | Reminders and the 3-minute emergency escalation |
 
@@ -264,6 +281,9 @@ npx wrangler secret put APP_SECRET
 npx wrangler secret put WHATSAPP_TOKEN
 npx wrangler secret put PHONE_NUMBER_ID
 npx wrangler secret put PROVIDER_WA_ID     # where her alerts go - not the bot's own number
+npx wrangler secret put GROQ_API_KEY       # voice notes, and the optional LLM pass
+npx wrangler secret put GOOGLE_SA_JSON     # calendar: the service account key
+npx wrangler secret put GOOGLE_CALENDAR_ID # calendar: the calendar she shared with it
 npm run deploy
 ```
 
@@ -273,7 +293,8 @@ subscribe to the `messages` field. The click path, in Egyptian Arabic, is
 [docs/production-checklist.md](docs/production-checklist.md).
 
 `GET /health` reports what is wired: whether the database answers, whether an alert has a channel that
-works outside the 24-hour window, and whether the provider number is accidentally the bot's own.
+works outside the 24-hour window, whether the provider number is accidentally the bot's own, which
+speech-to-text provider is live, and whether the calendar is Google or the bot's own visit table.
 
 ## Tests
 
@@ -281,13 +302,18 @@ works outside the 24-hour window, and whether the provider number is accidentall
 npm test
 ```
 
-41 tests in four files, all on the pure parts:
+101 tests in seven files, all on the pure parts:
 
 - `test/triage.test.ts` — normalisation, emergency phrases, negations, intents, area and phone matching.
 - `test/flow.test.ts` — the five questions, the out-of-area branch, cancelling, the emergency jump,
   name extraction, and that no price is ever quoted.
 - `test/whatsapp.test.ts` — signature verification, including the case where no secret is configured.
 - `test/sim.test.ts` — the dry-run guard and the reset.
+- `test/stt.test.ts` — the transcriber choice, transcript cleanup, the Groq request, a rate limit, the
+  Workers AI path and the media download.
+- `test/confirm.test.ts` — the `تم` command with and without a time, Cairo time across both DST sides,
+  and every calendar outcome.
+- `test/calendar.test.ts` — the service-account JWT, reading her day, the event body and the clients.
 
 CI runs `npm ci`, `npm run typecheck` and `npm test` on every push and pull request
 ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
@@ -295,9 +321,9 @@ CI runs `npm ci`, `npm run typecheck` and `npm test` on every push and pull requ
 ## Repo layout
 
 ```
-src/            the Worker: flow, triage, copy, db, whatsapp, alerts, llm, sim
+src/            the Worker: flow, triage, copy, db, whatsapp, alerts, llm, stt, calendar, confirm, sim
 test/           unit tests (vitest)
-migrations/     D1 schema
+migrations/     D1 schema: 0001 core, 0002 calendar
 demo/           the local demo: D1 shim, server, page, screenshot and recording scripts
 docs/           architecture, flow, triage, configuration, deployment, privacy, checklist, images
 site/           trust page template (placeholders only) + fill script
@@ -330,21 +356,22 @@ the defaults, and how to set it on a deployment are in [docs/configuration.md](d
   configurable.
 - A patient can write `امسح بياناتي` at any time and every row about them is deleted.
 - No medical history and no images are collected. Photos are acknowledged and dropped.
+- Voice notes are not stored: the audio is transcribed once and dropped, and only the text follows the
+  same path as a written message.
 - The trust page is filled from a gitignored file, so the provider's name, photo and number never
   enter the tracked files. Details: [docs/data-and-privacy.md](docs/data-and-privacy.md).
 
 ## What is deliberately not built yet
 
-- **No appointment confirmation.** The bot never promises a time. She confirms with `تم <id> <price>`.
-- **No calendar.** Nothing is written to her calendar; the confirmed request lives in the bot's table.
+- **No appointment confirmation.** The bot never promises a time. She confirms with
+  `تم <id> <price> <date> <time>`, and the visit is hers to move or cancel in the calendar.
 - **No payments.** Cash and InstaPay are named in the trust page; nothing is collected in the chat.
 - **No medical content.** No symptom triage, no dosage, no advice — by design, and by the line the
   bot repeats to patients.
 - **No dashboard.** She works from WhatsApp. An admin view would be the next thing to build.
 - **No multi-client mode.** One deployment serves one provider; the config makes reuse cheap, but
   there is no tenant layer, no shared database and no billing.
-- **No media handling.** Voice notes get a fixed "write it please" reply; images are acknowledged and
-  dropped rather than stored.
+- **No images.** Voice notes are transcribed; photos are acknowledged and dropped rather than stored.
 - **Reminders are off** until a confirmed visit time is stored (`REMINDERS_ENABLED`).
 - **No automatic language detection.** Arabic only; a message in English gets the Arabic fallback.
 

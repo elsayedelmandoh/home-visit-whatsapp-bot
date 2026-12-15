@@ -62,9 +62,10 @@ export function createBridge({ initSqlJs, locateFile, migrationSql }: BridgeOpti
 
     if (path === '/api/send') {
       const text = typeof body.text === 'string' ? body.text : '';
-      if (!text.trim()) throw new Error('text is required');
+      const voice = typeof body.voice === 'string' ? body.voice : '';
+      if (!text.trim() && !voice.trim()) throw new Error('text is required');
       const from = typeof body.from === 'string' && body.from.trim() ? body.from.trim() : NUMBERS.patient;
-      const response = await worker.fetch(simRequest('/dev/simulate', { from, text, name: body.name ?? '' }), env, ctx);
+      const response = await worker.fetch(simRequest('/dev/simulate', { from, text, voice, name: body.name ?? '' }), env, ctx);
       if (!response.ok) throw new Error(await response.text());
       return response.json();
     }
@@ -75,7 +76,7 @@ export function createBridge({ initSqlJs, locateFile, migrationSql }: BridgeOpti
       }
       await env.DB.prepare('DELETE FROM settings WHERE key = ?').bind('bot_paused').run();
       // Restart request ids too, so every demo run shows request #1.
-      await env.DB.prepare("DELETE FROM sqlite_sequence WHERE name IN ('requests', 'emergencies')").run();
+      await env.DB.prepare("DELETE FROM sqlite_sequence WHERE name IN ('requests', 'emergencies', 'visits')").run();
       return { reset: true };
     }
 

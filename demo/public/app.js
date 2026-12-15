@@ -136,8 +136,8 @@ async function renderReplies(data, from) {
   }
 }
 
-async function sendFrom(from, text) {
-  const data = await api('/api/send', { from, text });
+async function sendFrom(from, text, voice = '') {
+  const data = await api('/api/send', { from, text, voice });
   await renderReplies(data, from);
   return data;
 }
@@ -166,6 +166,23 @@ async function say(phone, text) {
   addBubble(chat, 'out', text);
   await sleep(200);
   return sendFrom(from, text);
+}
+
+/**
+ * A voice note. The bubble shows audio, not words: the only place the transcript
+ * appears is the bot repeating what it heard, which is the point of the feature.
+ */
+async function sayVoice(text) {
+  const row = document.createElement('div');
+  row.className = 'row out';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble voice';
+  bubble.textContent = '▶ رسالة صوتية';
+  row.appendChild(bubble);
+  patientChat.appendChild(row);
+  scrollDown(patientChat);
+  await sleep(320);
+  return sendFrom(PATIENT_FROM, '', text);
 }
 
 /* ---------- caption ---------- */
@@ -233,12 +250,42 @@ async function play() {
   await caption('٤', 'حالة طارئة: تعليمات الإسعاف فوراً وتنبيه ليها، ومفيش حجز');
   await runEmergency();
 
-  await caption('٥', 'الطلب المنظم اللي بيوصلها على واتساب');
+  await caption('٥', 'رسالة صوتية: البوت يسمعها، يقول فهم إيه، ويكمل بنفس الأسئلة');
+  await runVoiceBooking();
+
+  await caption('٦', 'التأكيد بميعاد: الزيارة تتسجل في الكالندر، ونفس الميعاد ميتحجزش مرتين');
+  await runCalendar();
+
+  await caption('٧', 'الطلب المنظم اللي بيوصلها على واتساب');
   await sleep(300);
   focusRequest();
   await sleep(4200);
 
   window.__demoDone = true;
+}
+
+/** A second patient books the same evening, starting with a voice note. */
+const VOICE_BOOKING = [
+  null,
+  'غيار على جرح',
+  'المعادي',
+  'شارع ٩، عمارة ٣، الدور الأول، الاسم منى',
+  'نفس الرقم',
+  'بكرة الصبح',
+];
+
+async function runVoiceBooking() {
+  for (const text of VOICE_BOOKING) {
+    if (text === null) await sayVoice('عايزة غيار على جرح لبنتي في المعادي بكرة الصبح');
+    else await say('patient', text);
+  }
+}
+
+async function runCalendar() {
+  await say('provider', 'تم 1 150 17/12 16:00');
+  await sleep(400);
+  // The same slot again: the bot refuses it and names the visit already there.
+  await say('provider', 'تم 2 150 17/12 16:30');
 }
 
 /* ---------- scenes for stills ---------- */
@@ -257,6 +304,17 @@ const scenes = {
     await caption('٣', 'طلب بره المنطقة: بيقولها بوضوح، ويسجله لو حب');
     await runBooking();
     await runOutside();
+  },
+  async voice() {
+    await caption('٦', 'رسالة صوتية: البوت يسمعها، يقول فهم إيه، وبعدين يكمل بنفس الأسئلة');
+    await runBooking();
+    await sayVoice('عايزة غيار على جرح لبنتي في المعادي بكرة الصبح');
+  },
+  async calendar() {
+    await caption('٧', 'التأكيد بميعاد بيسجل الزيارة في الكالندر، ونفس الميعاد ميتحجزش مرتين');
+    await runBooking();
+    await runVoiceBooking();
+    await runCalendar();
   },
   async emergency() {
     await caption('٤', 'حالة طارئة: تعليمات الإسعاف فوراً وتنبيه ليها، ومفيش حجز');

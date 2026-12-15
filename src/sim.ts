@@ -41,6 +41,12 @@ export interface SimInput {
   from: string;
   text: string;
   name: string;
+  /**
+   * Simulates a voice note: the transcript the audio would have produced. The
+   * demo has no audio file and no speech model, but everything after the
+   * transcription is the real handler.
+   */
+  voice: string;
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
@@ -68,13 +74,14 @@ export async function parseSim(request: Request): Promise<SimInput | null> {
   } catch {
     return null;
   }
-  const raw = body as { from?: unknown; text?: unknown; name?: unknown };
+  const raw = body as { from?: unknown; text?: unknown; name?: unknown; voice?: unknown };
   const from = typeof raw.from === 'string' ? raw.from.trim() : '';
   if (!from) return null;
   return {
     from,
     text: typeof raw.text === 'string' ? raw.text.trim() : '',
     name: typeof raw.name === 'string' ? raw.name.trim() : '',
+    voice: typeof raw.voice === 'string' ? raw.voice.trim() : '',
   };
 }
 

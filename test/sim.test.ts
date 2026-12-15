@@ -27,7 +27,7 @@ describe('simAllowed', () => {
 describe('parseSim', () => {
   it('reads from, text and name', async () => {
     const input = await parseSim(post({ from: ' +201000000000 ', text: ' عايزة حقنة ', name: 'منى' }));
-    expect(input).toEqual({ from: '+201000000000', text: 'عايزة حقنة', name: 'منى' });
+    expect(input).toEqual({ from: '+201000000000', text: 'عايزة حقنة', name: 'منى', voice: '' });
   });
 
   it('accepts a missing text for reset', async () => {
@@ -35,6 +35,7 @@ describe('parseSim', () => {
       from: '+201000000000',
       text: '',
       name: '',
+      voice: '',
     });
   });
 
@@ -58,8 +59,8 @@ describe('resetNumber', () => {
 
     await resetNumber(fake, '+201000000000');
 
-    expect(seen).toHaveLength(4);
-    for (const table of ['sessions', 'requests', 'message_log', 'emergencies']) {
+    expect(seen).toHaveLength(5);
+    for (const table of ['sessions', 'requests', 'message_log', 'emergencies', 'visits']) {
       expect(seen.some((sql) => sql.includes(`FROM ${table}`))).toBe(true);
     }
   });

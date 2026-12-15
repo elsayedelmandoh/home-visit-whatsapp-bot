@@ -53,6 +53,15 @@ curl -s .../dev/simulate -H "x-sim-key: $SIM_KEY" -H 'content-type: application/
   -d '{"from":"+201000000001","text":"الحقوني مش قادر يتنفس"}'
 ```
 
+A voice note is simulated with a `voice` field carrying the transcript the audio would have produced. The
+download and the speech model are the only parts skipped; the emergency check, the "فهمت: ..." reply and
+the flow are the real handler:
+
+```bash
+curl -s .../dev/simulate -H "x-sim-key: $SIM_KEY" -H 'content-type: application/json' \
+  -d '{"from":"+201000000001","voice":"عايزة غيار على جرح لبنتي في المعادي بكرة الصبح"}'
+```
+
 ## Clean up
 
 ```bash
@@ -60,8 +69,8 @@ curl -s .../dev/reset -H "x-sim-key: $SIM_KEY" -H 'content-type: application/jso
   -d '{"from":"+201000000001"}'
 ```
 
-That deletes the sessions, requests, log rows and emergencies for that number, so the test number can be
-reused and the pilot database stays clean.
+That deletes the sessions, requests, log rows, emergencies and calendar visit rows for that number, so the
+test number can be reused and the pilot database stays clean.
 
 ## The local demo runs on this route
 

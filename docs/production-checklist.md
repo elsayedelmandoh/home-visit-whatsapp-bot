@@ -153,6 +153,25 @@ the guarantee comes from one of the other two:
 `GET /health` reports `alerts.independent_of_window`; it must be `true` before go-live, and a first real
 emergency alert should be watched end to end on the test number.
 
+## 8c. Voice notes and the calendar, before patients use them
+
+**Voice notes.** `/health` reports `stt.provider`. It must not be `none` on a deployment where patients
+can send audio, and one real voice note on the test number should be checked end to end: the bot repeats
+`فهمت: ...` with the right words, then asks the right question. Send one emergency as a voice note too and
+confirm the provider alert carries the transcript plus `(رسالة صوتية)`. The daily caps are in
+[docs/voice-notes.md](voice-notes.md); a home-visit pilot is nowhere near them.
+
+**Calendar.** `/health` reports `calendar.mode` and `calendar.google_configured`. With Google configured,
+two things are worth doing once by hand on the test number:
+
+1. confirm one request with a time, and see the event appear on her calendar with the address and the
+   request id in it;
+2. confirm a second request into the same slot and see it refused, with the first visit named.
+
+Then check the failure path on purpose: clear `GOOGLE_CALENDAR_ID`, confirm with a time, and confirm that
+nothing is confirmed and she is told, and that `تم <id> <price>` without a time still works. The setup and
+the free-tier terms are in [docs/google-calendar.md](google-calendar.md).
+
 ## 9. Her number, before it is touched
 
 The bot runs on her own number, and registering a number on the WhatsApp Business Platform takes it off the

@@ -321,3 +321,12 @@ body {
   text-align: center;
 }
 .endcard.show { display: grid; }
+
+/* A voice note in the patient's chat: audio, not text. */
+.bubble.voice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--ink, #1b1b1b);
+}

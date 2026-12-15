@@ -18,6 +18,9 @@ export interface RequestRow {
   notes: string | null;
   status: string;
   confirmed_at: string | null;
+  visit_at: string | null;
+  event_id: string | null;
+  event_link: string | null;
   reminded_24h: number;
   reminded_1h: number;
   created_at: number;
@@ -86,6 +89,7 @@ export async function deleteNumber(db: D1Database, waId: string): Promise<void> 
     db.prepare('DELETE FROM requests WHERE wa_id = ?').bind(waId),
     db.prepare('DELETE FROM message_log WHERE wa_id = ?').bind(waId),
     db.prepare('DELETE FROM emergencies WHERE wa_id = ?').bind(waId),
+    db.prepare('DELETE FROM visits WHERE wa_id = ?').bind(waId),
   ]);
 }
 
@@ -124,6 +128,18 @@ export async function setRequestStatus(
     .run();
 }
 
+/** The confirmed visit time and the calendar event it became. */
+export async function setRequestVisit(
+  db: D1Database,
+  id: number,
+  visit: { startIso: string; eventId: string; eventLink?: string },
+): Promise<void> {
+  await db
+    .prepare('UPDATE requests SET visit_at = ?, event_id = ?, event_link = ?, updated_at = ? WHERE id = ?')
+    .bind(visit.startIso, visit.eventId, visit.eventLink ?? null, Date.now(), id)
+    .run();
+}
+
 export async function getRequest(db: D1Database, id: number): Promise<RequestRow | null> {
   return db.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>();
 }
@@ -157,8 +173,8 @@ export async function dueReminders(
     .prepare(
       `SELECT * FROM requests
        WHERE status = 'confirmed'
-         AND confirmed_at IS NOT NULL
-         AND confirmed_at <= ?
+         AND COALESCE(visit_at, confirmed_at) IS NOT NULL
+         AND COALESCE(visit_at, confirmed_at) <= ?
          AND ${alreadyRemindedColumn} = 0`,
     )
     .bind(horizonIso)

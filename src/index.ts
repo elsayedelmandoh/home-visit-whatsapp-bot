@@ -6,14 +6,17 @@
  */
 
 import { alertProvider, type AlertEnv } from './alerts';
+import { calendarFor, visitMinutes } from './calendar';
 import { mergeConfig, type ProviderConfig } from './config';
+import { confirmWithCalendar, parseConfirmCommand } from './confirm';
 import * as db from './db';
 import { newSession, step, type Session } from './flow';
 import { llmTriage } from './llm';
 import { messages } from './messages';
 import { json as jsonResponse, parseSim, resetNumber, simAllowed, type Sink } from './sim';
+import { chooseProvider, transcribe, type AudioInput, type SttAi, type Transcription } from './stt';
 import { isDeleteRequest, keywordTriage, sameNumber } from './triage';
-import { markRead, sendText, verifySignature } from './whatsapp';
+import { downloadMedia, markRead, sendText, verifySignature } from './whatsapp';
 
 export interface Env extends AlertEnv {
   DB: D1Database;
@@ -31,6 +34,17 @@ export interface Env extends AlertEnv {
   REMINDERS_ENABLED?: string;
   GROQ_MODEL?: string;
   GROQ_API_KEY?: string;
+  /** Voice notes: auto | groq | workers-ai | off. See src/stt.ts. */
+  STT_PROVIDER?: string;
+  STT_MODEL?: string;
+  /** The Workers AI binding, when the deployment has one. */
+  AI?: SttAi;
+  /** Calendar: auto | google | local | off. See src/calendar.ts. */
+  CALENDAR_MODE?: string;
+  GOOGLE_SA_JSON?: string;
+  GOOGLE_CALENDAR_ID?: string;
+  /** How long a visit blocks her calendar. Default 60 minutes. */
+  VISIT_MINUTES?: string;
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
@@ -80,13 +94,22 @@ export default {
         return jsonResponse({ reset: true, from: input.from });
       }
 
-      if (!input.text) return jsonResponse({ error: 'text is required' }, 400);
+      if (!input.text && !input.voice) return jsonResponse({ error: 'text is required' }, 400);
       const sink: Sink = { replies: [], alerts: [], outbox: [] };
-      await handleInbound(env, input.from, input.name, { type: 'text', text: { body: input.text } }, sink);
+      // `voice` is a voice note whose transcription is already known: the demo has
+      // no audio file and no speech model, and everything after the transcription
+      // is the real handler.
+      const message: WaMessage = input.voice
+        ? { type: 'audio', audio: { id: 'simulated' } }
+        : { type: 'text', text: { body: input.text } };
+      await handleInbound(env, input.from, input.name, message, sink, {
+        transcribe: async () => ({ ok: true, text: input.voice, provider: 'groq' }),
+      });
       const session = await db.getSession(env.DB, input.from);
       return jsonResponse({
         from: input.from,
-        text: input.text,
+        text: input.voice || input.text,
+        voice: Boolean(input.voice),
         state: session?.state ?? 'idle',
         data: session?.data ?? {},
         replies: sink.replies,
@@ -115,7 +138,14 @@ export default {
         telegram: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
         independent_of_window: Boolean(env.ALERT_TEMPLATE_NAME || (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID)),
       };
-      const body = { ok: dbOk, db: dbOk, bot: env.BOT_NAME ?? 'home-visit-bot', alerts };
+      // What the two new capabilities are actually wired to, so a dry run can
+      // tell "no voice notes" from "voice notes with the wrong provider".
+      const stt = { provider: chooseProvider(env) };
+      const calendar = {
+        mode: calendarFor(env).mode,
+        google_configured: Boolean(env.GOOGLE_SA_JSON && env.GOOGLE_CALENDAR_ID),
+      };
+      const body = { ok: dbOk, db: dbOk, bot: env.BOT_NAME ?? 'home-visit-bot', alerts, stt, calendar };
       return new Response(JSON.stringify(body), { status: dbOk ? 200 : 503, headers: JSON_HEADERS });
     }
 
@@ -137,7 +167,7 @@ interface WaMessage {
   interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
   image?: { caption?: string };
   document?: { caption?: string };
-  audio?: unknown;
+  audio?: { id?: string; mime_type?: string; voice?: boolean };
   location?: unknown;
 }
 
@@ -231,21 +261,28 @@ async function logInbound(env: Env, waId: string, text: string, type: string | u
   await db.logMessage(env.DB, waId, 'in', body);
 }
 
+/** Replaces the download and the speech model in a dry run; everything after it is real. */
+interface InboundDeps {
+  transcribe?: (env: Env, config: ProviderConfig, audio: AudioInput) => Promise<Transcription>;
+}
+
 async function handleInbound(
   env: Env,
   waId: string,
   contactName: string,
   message: WaMessage,
   sink?: Sink,
+  deps: InboundDeps = {},
 ): Promise<void> {
-  const text = extractText(message);
+  let text = extractText(message);
+  const isVoice = Boolean(message.audio);
   if (message.id) await markRead(env, message.id);
   await logInbound(env, waId, text, message.type);
 
   // The provider talking to the bot is an operator, not a patient.
   if (env.PROVIDER_WA_ID && sameNumber(waId, env.PROVIDER_WA_ID)) {
     await db.setSetting(env.DB, 'provider_last_inbound_at', String(Date.now()));
-    await handleProviderCommand(env, text, sink);
+    await handleProviderCommand(env, await loadConfig(env), text, sink);
     return;
   }
 
@@ -263,6 +300,30 @@ async function handleInbound(
   const existing = await db.getSession(env.DB, waId);
   const session: Session = existing ?? newSession(waId);
   const paused = session.pausedUntil !== null && session.pausedUntil > Date.now();
+  const globallyPaused = (await db.getSetting(env.DB, 'bot_paused')) === '1';
+
+  // A voice note becomes text before anything else looks at it, so the same
+  // rules apply to it as to a written message. The emergency check runs on the
+  // transcript first, and the bot repeats what it heard before it acts on it.
+  if (isVoice) {
+    const heard = await hearVoiceNote(env, config, message, deps);
+    if (!heard.ok) {
+      await reply(env, waId, [messages.voiceFailed()], sink);
+      return;
+    }
+    text = heard.text;
+    await logInbound(env, waId, text, 'transcript');
+
+    const voiceKeyword = keywordTriage(text);
+    if (voiceKeyword.emergency) {
+      await handleEmergency(env, config, waId, `${text}\n(رسالة صوتية)`, voiceKeyword.matched, sink);
+      if (!existing) await db.saveSession(env.DB, session);
+      return;
+    }
+    // Paused means a human is present: no echo, and no flow.
+    if (paused || globallyPaused) return;
+    await reply(env, waId, [messages.voiceHeard(text)], sink);
+  }
 
   // Emergencies are handled even while the bot is paused or switched off: the
   // point of the pause is that a human is present, not that nobody is.
@@ -273,13 +334,7 @@ async function handleInbound(
     return;
   }
 
-  const globallyPaused = (await db.getSetting(env.DB, 'bot_paused')) === '1';
   if (paused || globallyPaused) return;
-
-  if (text === '[رسالة صوتية]') {
-    await reply(env, waId, ['معلش مش بقدر أسمع الرسائل الصوتية. اكتبلي طلبك كتابة وأنا أوصله على طول.'], sink);
-    return;
-  }
 
   const llm = await llmTriage(env, text);
   const out = step({ session, text, config, llmTriage: llm, isNewContact: !existing });
@@ -298,6 +353,36 @@ async function handleInbound(
   }
 }
 
+/**
+ * The audio half of a voice note: resolve the media id, fetch the bytes, ask the
+ * transcriber. A dry run supplies its own transcriber and never touches Meta.
+ */
+async function hearVoiceNote(
+  env: Env,
+  config: ProviderConfig,
+  message: WaMessage,
+  deps: InboundDeps,
+): Promise<Transcription> {
+  const runner = deps.transcribe ?? transcribe;
+  if (deps.transcribe) return runner(env, config, { bytes: new Uint8Array() });
+
+  const mediaId = message.audio?.id;
+  if (!mediaId) return { ok: false, provider: chooseProvider(env), reason: 'audio message with no media id' };
+
+  let audio: AudioInput;
+  try {
+    const media = await downloadMedia(env, mediaId);
+    audio = { bytes: media.bytes, mimeType: media.mimeType };
+  } catch (error) {
+    return {
+      ok: false,
+      provider: chooseProvider(env),
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+  return runner(env, config, audio);
+}
+
 async function handleEmergency(
   env: Env,
   config: ProviderConfig,
@@ -313,7 +398,7 @@ async function handleEmergency(
     .run();
 }
 
-async function handleProviderCommand(env: Env, text: string, sink?: Sink): Promise<void> {
+async function handleProviderCommand(env: Env, config: ProviderConfig, text: string, sink?: Sink): Promise<void> {
   const t = text.trim();
   const lower = t.toLowerCase();
   const provider = env.PROVIDER_WA_ID as string;
@@ -328,16 +413,25 @@ async function handleProviderCommand(env: Env, text: string, sink?: Sink): Promi
     await reply(env, provider, ['البوت رجع شغال ✅'], sink);
     return;
   }
-  const confirm = /^تم\s+(\d+)\s*(.*)$/.exec(t);
+  // `تم <id> <price> [<date> <time>]`. With a time, the visit goes into the
+  // calendar and a slot that already has an event is refused; without one it
+  // confirms exactly as it did before the calendar existed.
+  const confirm = parseConfirmCommand(t, { timeZone: config.timezone });
   if (confirm) {
-    const id = Number(confirm[1]);
-    const rest = (confirm[2] ?? '').trim();
-    if (!(await db.getRequest(env.DB, id))) {
-      await reply(env, provider, [`مفيش طلب بالرقم #${id}. راجع الأرقام في الرسائل اللي وصلك.`], sink);
+    const request = await db.getRequest(env.DB, confirm.id);
+    if (!request) {
+      await reply(env, provider, [`مفيش طلب بالرقم #${confirm.id}. راجع الأرقام في الرسائل اللي وصلك.`], sink);
       return;
     }
-    await db.setRequestStatus(env.DB, id, 'confirmed');
-    await reply(env, provider, [`الطلب #${id} اتأكد${rest ? ` (${rest})` : ''}.`], sink);
+    const outcome = await confirmWithCalendar(confirm, {
+      request,
+      calendar: calendarFor(env),
+      config,
+      visitMinutes: visitMinutes(env),
+    });
+    if (outcome.confirm) await db.setRequestStatus(env.DB, confirm.id, 'confirmed');
+    if (outcome.visit) await db.setRequestVisit(env.DB, confirm.id, outcome.visit);
+    await reply(env, provider, outcome.replies, sink);
     return;
   }
   const cancel = /^الغاء\s+(\d+)$/.exec(t);

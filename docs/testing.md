@@ -7,7 +7,7 @@ npm test
 npm run typecheck
 ```
 
-41 tests, no network, no WhatsApp, no database:
+101 tests, no network, no WhatsApp, no database:
 
 - `test/triage.test.ts` (20): Arabic normalisation, eight emergency phrasings, negations
   ("مفيش نزيف", "من غير تشنج"), ordinary booking words that must not alarm, price vs booking intent,
@@ -17,6 +17,16 @@ npm run typecheck
   a negated symptom continuing as a normal booking, name extraction from the address answer.
 - `test/sim.test.ts` (7): the dry-run key guard and the reset deleting every table a run writes to.
 - `test/whatsapp.test.ts` (5): the signature check.
+- `test/stt.test.ts` (20): which transcriber is chosen, the bias prompt, transcript cleanup (stage
+  directions, quotation marks, the lines Whisper invents on silence), the Groq request the Worker sends,
+  a 429, an empty transcript, the Workers AI path and its decode error, and the two-hop media download
+  with its size cap.
+- `test/confirm.test.ts` (20): the `تم` command with and without a time, Arabic-Indic digits, the year
+  rollover, Cairo time in July and December (both DST sides), and every calendar outcome: free slot,
+  clash named, calendar unreadable, event creation refused, calendar off.
+- `test/calendar.test.ts` (19): service-account parsing, the JWT claims and its RS256 signature (checked
+  against the public key), reading her day, the event body, overlap edges, the Google client over a fake
+  `fetch`, the local visit table and the mode selection.
 
 The flow is pure, which is why the whole dialogue is testable in milliseconds.
 
@@ -48,5 +58,8 @@ writes the real rows, so it checks the handler, the SQL and the copy together.
 ## Not covered yet
 
 - No integration test against a fake Cloud API; the client is thin and the logic is unit-tested.
+- No test calls the real Groq or Google endpoints: the shapes are asserted against fakes, and a
+  provider's own error is surfaced rather than swallowed, so a wrong shape shows up as the "write it
+  please" reply and a line in the log.
 - No tests for the D1 queries (plain SQL, reviewed by hand).
 - No load test; pilot volume is a handful of messages a day.

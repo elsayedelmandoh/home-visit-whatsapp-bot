@@ -38,4 +38,7 @@ export const demoEnv = {
   BOT_NAME: 'مساعد الزيارات المنزلية',
   REMINDERS_ENABLED: 'false',
   LOG_BODIES: 'full',
+  // The demo has no Google credentials: the bot's own visit table is the calendar,
+  // so a double booking is still refused, it just knows only its own visits.
+  CALENDAR_MODE: 'local',
 };

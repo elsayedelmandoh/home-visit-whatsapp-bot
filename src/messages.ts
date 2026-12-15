@@ -114,6 +114,47 @@ export const messages = {
     );
   },
 
+  /** A voice note the bot understood: it repeats what it heard before acting on it. */
+  voiceHeard(text: string): string {
+    return line(`فهمت: «${text}»`, 'لو مش كده، اكتبهالي كتابة وأنا أعدلها.');
+  },
+
+  /** No transcriber, or nothing intelligible in the audio. Same answer as before voice notes. */
+  voiceFailed(): string {
+    return 'معلش مش سمعت الرسالة الصوتية كويس. اكتبلي طلبك كتابة وأنا أوصله على طول.';
+  },
+
+  /** Confirmed, with the price and notes she sent, and nothing else. */
+  confirmAck(id: number, note: string): string {
+    return `الطلب #${id} اتأكد${note ? ` (${note})` : ''}.`;
+  },
+
+  /** Confirmed and written into the calendar. */
+  confirmAckWithEvent(id: number, note: string, label: string, link?: string): string {
+    return line(
+      `الطلب #${id} اتأكد${note ? ` (${note})` : ''}.`,
+      `الزيارة اتسجلت في الكالندر: ${label} ✅`,
+      link ?? '',
+    );
+  },
+
+  /** The slot she asked for already has an event. */
+  slotBusy(id: number, label: string, conflict: string): string {
+    return line(
+      `الميعاد ${label} مشغول: ${conflict}.`,
+      'مش هسجل زيارتين في نفس الوقت.',
+      `ابعتلي ميعاد تاني بنفس الشكل، مثال: "تم ${id} 150 18/12 10:00"`,
+    );
+  },
+
+  /** The calendar could not be read or written, so nothing was confirmed. */
+  calendarFailed(id: number): string {
+    return line(
+      'مش قادر أتأكد من الكالندر دلوقتي، فمسجلتش الميعاد.',
+      `جرّب تاني بعد شوية، أو اكتب "تم ${id} 150" من غير ميعاد لو مش عايزة تستني.`,
+    );
+  },
+
   /** Sent to the provider for every new request. */
   providerRequest(r: RequestData, waId: string, id: number): string {
     return line(
@@ -159,7 +200,8 @@ export const messages = {
       'أوامر التشغيل:',
       'إيقاف — يوقف البوت عن الرد (الطوارئ بس تفضل شغالة)',
       'تشغيل — يرجّع البوت',
-      'تم <رقم الطلب> <سعر> — يسجل السعر ويبعت التذكير للمريض',
+      'تم <رقم الطلب> <سعر> <اليوم/الشهر> <الساعة> — يأكد الطلب ويسجله في الكالندر',
+      'تم <رقم الطلب> <سعر> — يأكد الطلب من غير ميعاد في الكالندر',
       'رد <رقم الطلب> <النص> — يبعت ردك للمريض على نفس المحادثة',
       'الغاء <رقم الطلب> — يلغي الطلب',
       'حظر <رقم> — ميردش على الرقم ده تاني',

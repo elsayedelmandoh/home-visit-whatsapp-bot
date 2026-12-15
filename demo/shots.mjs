@@ -19,7 +19,7 @@ const outDir = join(here, '..', 'docs', 'images');
 const base = process.env.DEMO_URL ?? 'http://127.0.0.1:8787';
 const chrome = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
-const SCENES = ['booking', 'price', 'outside', 'emergency', 'provider'];
+const SCENES = ['booking', 'price', 'outside', 'emergency', 'provider', 'voice', 'calendar'];
 
 await mkdir(outDir, { recursive: true });
 
