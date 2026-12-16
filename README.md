@@ -8,6 +8,13 @@ schedule it herself.
 Built as a pilot for a home-visit provider and written to be reused: the engine is generic, and a
 provider's services, areas, hours, prices and wording live in configuration, not in code.
 
+**What it is, and what it is not.** The person it serves visits clients at home. The bot collects a
+home-visit request - the service, the area, the address, a phone number and the time the patient
+wants - and hands it to her to price and schedule. It is **not** a clinic reception desk and **not** an
+appointment-desk bot: there is no clinic schedule, no queue, no rooms and no front-desk handoff. For the
+clinic booking case there is a separate repo:
+[small-business-whatsapp-bot](https://github.com/elsayedelmandoh/small-business-whatsapp-bot).
+
 **Live demo:** [elsayedelmandoh-home-visit-bot-demo.static.hf.space](https://elsayedelmandoh-home-visit-bot-demo.static.hf.space/)
 — the real handler running in your browser, with SQLite in WebAssembly. No WhatsApp number and no signup.
 
