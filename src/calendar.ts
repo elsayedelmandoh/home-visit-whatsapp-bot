@@ -218,12 +218,20 @@ export function visitMinutes(env: CalendarEnv): number {
 export class GoogleCalendar implements CalendarClient {
   readonly mode = 'google' as const;
 
+  private readonly fetchImpl: typeof fetch;
+
   constructor(
     private readonly sa: ServiceAccount,
     private readonly calendarId: string,
-    private readonly fetchImpl: typeof fetch = fetch,
+    fetchImpl: typeof fetch = fetch,
     private readonly now: () => number = Date.now,
-  ) {}
+  ) {
+    // Call `fetch` as a plain function. In workerd, invoking it as a method
+    // (`this.fetchImpl(...)`) throws "Illegal invocation: function called with
+    // incorrect this reference", which would fail every calendar call in the
+    // deployed Worker while the unit tests, using a fake fetch, stayed green.
+    this.fetchImpl = (input, init) => fetchImpl(input, init);
+  }
 
   private async auth(): Promise<string> {
     return accessToken(this.sa, this.calendarId, this.fetchImpl, this.now());

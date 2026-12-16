@@ -188,6 +188,24 @@ describe('GoogleCalendar', () => {
     expect(calls[2]).toContain('/calendars/cal-1/events');
   });
 
+  it('calls fetch without a receiver, the way workerd requires', async () => {
+    const { pem } = await testKeyPair();
+    let receiver: unknown = 'never called';
+    const strictFetch = function (this: unknown, url: string | URL | Request) {
+      receiver = this;
+      if (String(url).includes('oauth2')) {
+        return Promise.resolve(jsonResponse({ access_token: 'token-1', expires_in: 3600 }));
+      }
+      return Promise.resolve(jsonResponse({ items: [] }));
+    } as unknown as typeof fetch;
+
+    const calendar = new GoogleCalendar({ clientEmail: 'bot@example.com', privateKey: pem }, 'cal-3', strictFetch);
+    await calendar.busy(visit.startIso, visit.endIso);
+    // Called as a method, `this` is the client, and workerd rejects that with
+    // "Illegal invocation" for the global fetch.
+    expect(receiver).toBeUndefined();
+  });
+
   it('fails loudly when Google refuses', async () => {
     const { pem } = await testKeyPair();
     const fetchImpl = (async () => new Response('denied', { status: 403 })) as unknown as typeof fetch;
