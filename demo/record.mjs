@@ -44,7 +44,11 @@ cdp.on('Page.screencastFrame', (event) => {
   cdp.send('Page.screencastFrameAck', { sessionId: event.sessionId }).catch(() => {});
 });
 
-await page.goto(`${base}/?play=1`, { waitUntil: 'domcontentloaded' });
+// DEMO_SPEED divides the script's own pauses, for a machine where the page's
+// round trips take longer than they did when the clip was first cut. Left
+// unset, the demo plays exactly as it does by hand.
+const speed = process.env.DEMO_SPEED;
+await page.goto(`${base}/?play=1${speed ? `&speed=${speed}` : ''}`, { waitUntil: 'domcontentloaded' });
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90, maxWidth: WIDTH, maxHeight: HEIGHT, everyNthFrame: 1 });
 
 console.log('recording…');
@@ -85,6 +89,15 @@ for (let index = 0; index < count; index += 1) {
 }
 
 console.log(`${written.length} captured frames -> ${count} frames at ${fps}fps, encoding…`);
+
+// Two-step recording for a slow machine: capture the frames in one run, encode
+// them in the next. Nothing about the output changes; it only moves the encode
+// out of the capture run's wall clock.
+if (process.env.RECORD_NO_ENCODE === '1') {
+  await writeFile(join(outDir, 'encode.json'), JSON.stringify({ fps, cfrDir, output }));
+  console.log('capture only: frames are ready, encode with RECORD_ENCODE_ONLY=1');
+  process.exit(0);
+}
 
 await new Promise((resolve, reject) => {
   const ffmpeg = spawn('ffmpeg', [

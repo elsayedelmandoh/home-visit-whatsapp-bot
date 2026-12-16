@@ -203,7 +203,7 @@ const BOOKING = [
   'مساء الخير، عايزة حقنة لبابا بكرة بعد العصر',
   'حقنة عضل',
   'نصر',
-  'شارع النيل، عمارة ١٢، الدور التالت، شقة ٥، الاسم محمود',
+  'شارع النيل، عمارة ١٢، الدور التالت، شقة ٥، الاسم تجريبي',
   'نفس الرقم',
   'بكرة بعد العصر حوالي ٤',
 ];
@@ -220,6 +220,14 @@ async function runOutside() {
   await say('patient', 'عايزة زيارة لبنتي في الإسكندرية');
   await say('patient', 'حقنة');
   await say('patient', 'الإسكندرية');
+  // The bot offers to register the out-of-area request anyway. She says yes and
+  // finishes it, which is what the caption promises ("ويسجله لو حب") and what
+  // lets the conversation end clean instead of the next scene talking into a
+  // half-finished request.
+  await say('patient', 'سجّل');
+  await say('patient', 'شارع ٢٧، عمارة ٤، الدور الأول، الاسم تجريبي');
+  await say('patient', 'نفس الرقم');
+  await say('patient', 'بكرة الضهر');
 }
 
 async function runEmergency() {
@@ -259,7 +267,11 @@ async function play() {
   await caption('٧', 'الطلب المنظم اللي بيوصلها على واتساب');
   await sleep(300);
   focusRequest();
-  await sleep(4200);
+  await sleep(2200);
+  // End on the refusal itself: the request panel is what she sees, and the last
+  // thing the bot said is that the second time is taken.
+  scrollDown(providerChat);
+  await sleep(2600);
 
   window.__demoDone = true;
 }
@@ -269,7 +281,7 @@ const VOICE_BOOKING = [
   null,
   'غيار على جرح',
   'المعادي',
-  'شارع ٩، عمارة ٣، الدور الأول، الاسم منى',
+  'شارع ٩، عمارة ٣، الدور الأول، الاسم تجريبي',
   'نفس الرقم',
   'بكرة الصبح',
 ];
@@ -282,10 +294,18 @@ async function runVoiceBooking() {
 }
 
 async function runCalendar() {
-  await say('provider', 'تم 1 150 17/12 16:00');
+  // The request numbers come from the bubbles the bot actually sent, so the
+  // script cannot drift out of step with the conversation.
+  const ids = [...providerChat.querySelectorAll('.bubble[data-kind="request"]')]
+    .map((bubble) => /#(\d+)/.exec(bubble.textContent ?? '')?.[1])
+    .filter(Boolean);
+  const first = ids[0];
+  const last = ids[ids.length - 1];
+  await say('provider', `تم ${first} 150 17/12 16:00`);
   await sleep(400);
-  // The same slot again: the bot refuses it and names the visit already there.
-  await say('provider', 'تم 2 150 17/12 16:30');
+  // The same hour again: the bot refuses it and says only that the slot is
+  // taken. Nothing about the visit already there reaches this chat.
+  await say('provider', `تم ${last} 150 17/12 16:30`);
 }
 
 /* ---------- scenes for stills ---------- */

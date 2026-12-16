@@ -35,12 +35,12 @@ patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 
 
 ## Demo
 
-Also on YouTube: [Service provider assistant - WhatsApp booking, voice notes and calendar (demo)](https://youtu.be/YmUiHjaM060).
+Also on YouTube: [Service provider assistant - WhatsApp booking, voice notes and calendar (demo)](https://youtu.be/QZBDeYHgIGY).
 
 ## Where it stands
 
 The bot is complete and it runs: the engine, the flow, the alerts, the storage, voice notes, the
-calendar, 102 tests, and a demo that drives the same handler without WhatsApp. What it does not have is a phone number.
+calendar, 103 tests, and a demo that drives the same handler without WhatsApp. What it does not have is a phone number.
 
 **A number is the one thing missing, and it is the provider's decision.** A provider usually wants
 the bot on the WhatsApp number patients already know, but a number connected to the Cloud API cannot
