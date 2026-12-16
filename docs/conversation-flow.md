@@ -1,5 +1,9 @@
 # Conversation flow
 
+The flow is a home-visit intake: service, area, address, phone, preferred time. It is not a clinic
+reception flow - no appointment desk, no queue, no rooms. The clinic case is a different repo,
+[small-business-whatsapp-bot](https://github.com/elsayedelmandoh/small-business-whatsapp-bot).
+
 ## States
 
 | state | what the bot asks | what it stores |
