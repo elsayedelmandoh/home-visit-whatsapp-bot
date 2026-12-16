@@ -16,7 +16,7 @@ appointment-desk bot: there is no clinic schedule, no queue, no rooms and no fro
 clinic booking case there is a separate repo:
 [small-business-whatsapp-bot](https://github.com/elsayedelmandoh/small-business-whatsapp-bot).
 
-**Live demo:** [elsayedelmandoh-home-visit-bot-demo.static.hf.space](https://elsayedelmandoh-home-visit-bot-demo.static.hf.space/)
+**Live demo:** [elsayedelmandoh-service-provider-assistant-demo.static.hf.space](https://elsayedelmandoh-service-provider-assistant-demo.static.hf.space/)
 — the real handler running in your browser, with SQLite in WebAssembly. No WhatsApp number and no signup.
 
 ![The bot collecting a visit request](docs/images/demo-booking.png)
