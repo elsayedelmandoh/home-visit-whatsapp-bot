@@ -159,7 +159,7 @@ emergency alert should be watched end to end on the test number.
 can send audio, and one real voice note on the test number should be checked end to end: the bot repeats
 `فهمت: ...` with the right words, then asks the right question. Send one emergency as a voice note too and
 confirm the provider alert carries the transcript plus `(رسالة صوتية)`. The daily caps are in
-[docs/voice-notes.md](voice-notes.md); a home-visit pilot is nowhere near them.
+[docs/voice-notes.md](voice-notes.md); a single provider's pilot is nowhere near them.
 
 **Calendar.** `/health` reports `calendar.mode` and `calendar.google_configured`. With Google configured,
 two things are worth doing once by hand on the test number:

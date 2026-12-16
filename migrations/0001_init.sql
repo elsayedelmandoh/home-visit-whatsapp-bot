@@ -1,4 +1,4 @@
--- Core schema for the home-visit WhatsApp bot.
+-- Core schema for the Service Provider Assistant.
 -- One row per WhatsApp contact holds the conversation state, so a restart or a
 -- cold start never loses where a patient was in the flow.
 

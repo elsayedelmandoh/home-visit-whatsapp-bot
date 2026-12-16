@@ -1,6 +1,6 @@
 # Architecture
 
-This is a home-visit bot. The practitioner it serves travels to the client: the bot collects a visit
+This is the Service Provider Assistant. The practitioner it serves travels to the client: the bot collects a visit
 request, an address, a time and a phone number, and hands the request over for her to price and
 schedule. It is not a clinic reception or appointment-desk bot - there is no clinic schedule, no queue
 and no front-desk handoff. Clinic booking lives in a separate repo,

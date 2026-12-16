@@ -1,15 +1,16 @@
-# Home-visit WhatsApp bot
+# Service Provider Assistant
 
-An Arabic WhatsApp bot for a home-visit health provider (nurse, doctor, physiotherapist, home lab).
+An Arabic WhatsApp assistant for service providers who visit clients at home (nurse, doctor,
+physiotherapist, home lab).
 It answers patients the moment they write, sorts emergencies from ordinary requests, collects a
 complete visit request in five short questions, and hands it to the provider so she can price and
 schedule it herself.
 
-Built as a pilot for a home-visit provider and written to be reused: the engine is generic, and a
+Built as a pilot for one such provider and written to be reused: the engine is generic, and a
 provider's services, areas, hours, prices and wording live in configuration, not in code.
 
-**What it is, and what it is not.** The person it serves visits clients at home. The bot collects a
-home-visit request - the service, the area, the address, a phone number and the time the patient
+**What it is, and what it is not.** The person it serves visits clients at home. The assistant collects a
+visit request - the service, the area, the address, a phone number and the time the patient
 wants - and hands it to her to price and schedule. It is **not** a clinic reception desk and **not** an
 appointment-desk bot: there is no clinic schedule, no queue, no rooms and no front-desk handoff. For the
 clinic booking case there is a separate repo:
@@ -20,7 +21,7 @@ clinic booking case there is a separate repo:
 
 ![The bot collecting a visit request](docs/images/demo-booking.png)
 
-![The two phones side by side: the five questions answered in Arabic, and the finished request arriving on the provider's phone](docs/images/home-visit-bot-card.png)
+![The two phones side by side: the five questions answered in Arabic, and the finished request arriving on the provider's phone](docs/images/service-provider-assistant-card.png)
 
 ```
 patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 (state, requests, log)
@@ -34,7 +35,7 @@ patient ──WhatsApp──▶ Cloud API webhook ──▶ Worker ──▶ D1 
 
 ## Demo
 
-Also on YouTube: [Home-visit booking bot — WhatsApp demo](https://youtu.be/Pw0ArebG30o).
+Also on YouTube: [Service provider assistant - WhatsApp booking, voice notes and calendar (demo)](https://youtu.be/YmUiHjaM060).
 
 ## Where it stands
 
@@ -242,7 +243,7 @@ rule in `demo/config.mjs`, and both chats are wired to the numbers in that same 
 |---|---|
 | `npm run demo` | the interactive demo: type as the patient on the right, or send her commands from the left |
 | `npm run demo:shots` | replays five scenes and writes the screenshots in `docs/images/` |
-| `npm run demo:record` | records the whole scripted demo to `demo/out/home-visit-bot-demo.mp4` |
+| `npm run demo:record` | records the whole scripted demo to `demo/out/service-provider-assistant-demo.mp4` |
 | `npm run demo:static` | builds the server-free demo (the live one above) into `demo/browser/out` |
 
 The live demo is the same handler with no server at all: `demo/browser/bridge.ts` bundles
@@ -250,7 +251,7 @@ The live demo is the same handler with no server at all: `demo/browser/bridge.ts
 `npm run demo:static` writes a folder of plain files that any static host can serve.
 
 The recording is a real screen capture of the page (Chrome's screencast), not a re-render:
-[docs/images/home-visit-bot-demo.mp4](docs/images/home-visit-bot-demo.mp4).
+[docs/images/service-provider-assistant-demo.mp4](docs/images/service-provider-assistant-demo.mp4).
 
 The same dry run works against the deployed Worker with a `SIM_KEY` secret, which is how the
 production flow was exercised before any number existed. See [docs/simulator.md](docs/simulator.md).
@@ -295,7 +296,11 @@ npm run deploy
 ```
 
 Then point the Meta app's webhook at `https://<worker>/webhook` with the same verify token, and
-subscribe to the `messages` field. The click path, in Egyptian Arabic, is
+subscribe to the `messages` field.
+
+**Internal names.** The deployed Worker and its D1 database keep their original names,
+`home-visit-bot`, so the commands above and the webhook URL stay as they are: renaming them would
+create a Worker with none of its secrets and break the callback URL the Meta app already has. The click path, in Egyptian Arabic, is
 [docs/meta-app-setup-ar.md](docs/meta-app-setup-ar.md); the gate list is
 [docs/production-checklist.md](docs/production-checklist.md).
 

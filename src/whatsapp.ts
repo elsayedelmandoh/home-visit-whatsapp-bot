@@ -71,7 +71,7 @@ export async function markRead(env: WaEnv, messageId: string): Promise<void> {
  *
  * Nothing is stored: the bytes go straight to the transcriber and are dropped.
  * The size cap is the free plan's: WhatsApp itself allows 16 MB, and no voice
- * note a patient sends a home-visit provider is close to that.
+ * note a patient sends a provider who visits them is close to that.
  */
 export async function downloadMedia(
   env: WaEnv,

@@ -2,7 +2,7 @@
   "name": "service-provider-assistant",
   "version": "0.1.0",
   "private": true,
-  "description": "Arabic WhatsApp home-visit bot for home-visit health providers",
+  "description": "Arabic WhatsApp assistant for service providers who visit clients at home",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",

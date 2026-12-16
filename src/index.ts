@@ -145,7 +145,7 @@ export default {
         mode: calendarFor(env).mode,
         google_configured: Boolean(env.GOOGLE_SA_JSON && env.GOOGLE_CALENDAR_ID),
       };
-      const body = { ok: dbOk, db: dbOk, bot: env.BOT_NAME ?? 'home-visit-bot', alerts, stt, calendar };
+      const body = { ok: dbOk, db: dbOk, bot: env.BOT_NAME ?? 'service-provider-assistant', alerts, stt, calendar };
       return new Response(JSON.stringify(body), { status: dbOk ? 200 : 503, headers: JSON_HEADERS });
     }
 

@@ -1,3 +1,5 @@
+# The deployed Worker keeps its original name: a new name would be a new Worker with none of its
+# secrets, and its URL is the callback the Meta app already points at.
 name = "home-visit-bot"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"

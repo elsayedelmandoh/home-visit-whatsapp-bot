@@ -65,7 +65,7 @@ Free plan, no card, and it takes WhatsApp's `ogg` as it arrives:
 - limits are per model and per organisation, so a second key does not add quota.
 
 Source: [Groq rate limits](https://console.groq.com/docs/rate-limits) and
-[speech to text](https://console.groq.com/docs/speech-to-text). A home-visit provider sends a handful of
+[speech to text](https://console.groq.com/docs/speech-to-text). A provider sends a handful of
 voice notes a day; the daily cap is three orders of magnitude above that.
 
 The same key already turns on the optional LLM triage pass, so one secret covers both.

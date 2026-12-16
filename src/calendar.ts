@@ -191,7 +191,7 @@ export function buildEventBody(visit: Visit): Record<string, unknown> {
     description: visit.description,
     start: { dateTime: visit.startIso, timeZone: visit.timeZone },
     end: { dateTime: visit.endIso, timeZone: visit.timeZone },
-    source: { title: 'home-visit-bot', url: 'https://github.com/elsayedelmandoh/home-visit-whatsapp-bot' },
+    source: { title: 'Service Provider Assistant', url: 'https://github.com/elsayedelmandoh/service-provider-assistant' },
   };
 }
 

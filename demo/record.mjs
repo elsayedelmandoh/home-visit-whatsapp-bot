@@ -6,7 +6,7 @@
  * same page a person gets from `npm run demo` - not a re-render.
  *
  *   npm run demo            (in another terminal)
- *   npm run demo:record     -> demo/out/home-visit-bot-demo.mp4
+ *   npm run demo:record     -> demo/out/service-provider-assistant-demo.mp4
  */
 
 import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
@@ -20,7 +20,7 @@ const outDir = join(here, 'out');
 const framesDir = join(outDir, 'frames');
 const base = process.env.DEMO_URL ?? 'http://127.0.0.1:8787';
 const chrome = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
-const output = process.env.OUTPUT ?? join(outDir, 'home-visit-bot-demo.mp4');
+const output = process.env.OUTPUT ?? join(outDir, 'service-provider-assistant-demo.mp4');
 
 const WIDTH = 1600;
 const HEIGHT = 900;

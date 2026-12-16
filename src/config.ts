@@ -4,7 +4,7 @@
  * Everything that belongs to the person the bot works for (services, areas,
  * working hours, payment methods, price policy, trust page) lives here and is
  * overridden at runtime from the `settings` table under the key
- * `provider_config`. That way the same engine serves any home-visit provider,
+ * `provider_config`. That way the same engine serves any provider who visits clients at home,
  * and the pilot client's real data never has to sit in a public file.
  */
 
