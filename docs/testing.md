@@ -7,7 +7,7 @@ npm test
 npm run typecheck
 ```
 
-101 tests, no network, no WhatsApp, no database:
+102 tests, no network, no WhatsApp, no database:
 
 - `test/triage.test.ts` (20): Arabic normalisation, eight emergency phrasings, negations
   ("مفيش نزيف", "من غير تشنج"), ordinary booking words that must not alarm, price vs booking intent,
@@ -24,9 +24,10 @@ npm run typecheck
 - `test/confirm.test.ts` (20): the `تم` command with and without a time, Arabic-Indic digits, the year
   rollover, Cairo time in July and December (both DST sides), and every calendar outcome: free slot,
   clash named, calendar unreadable, event creation refused, calendar off.
-- `test/calendar.test.ts` (19): service-account parsing, the JWT claims and its RS256 signature (checked
+- `test/calendar.test.ts` (20): service-account parsing, the JWT claims and its RS256 signature (checked
   against the public key), reading her day, the event body, overlap edges, the Google client over a fake
-  `fetch`, the local visit table and the mode selection.
+  `fetch`, that `fetch` is called without a receiver (workerd rejects a method call with "Illegal
+  invocation"), the local visit table and the mode selection.
 
 The flow is pure, which is why the whole dialogue is testable in milliseconds.
 

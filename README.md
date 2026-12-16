@@ -39,7 +39,7 @@ Also on YouTube: [Home-visit booking bot — WhatsApp demo](https://youtu.be/Pw0
 ## Where it stands
 
 The bot is complete and it runs: the engine, the flow, the alerts, the storage, voice notes, the
-calendar, 101 tests, and a demo that drives the same handler without WhatsApp. What it does not have is a phone number.
+calendar, 102 tests, and a demo that drives the same handler without WhatsApp. What it does not have is a phone number.
 
 **A number is the one thing missing, and it is the provider's decision.** A provider usually wants
 the bot on the WhatsApp number patients already know, but a number connected to the Cloud API cannot
@@ -309,7 +309,7 @@ speech-to-text provider is live, and whether the calendar is Google or the bot's
 npm test
 ```
 
-101 tests in seven files, all on the pure parts:
+102 tests in seven files, all on the pure parts:
 
 - `test/triage.test.ts` — normalisation, emergency phrases, negations, intents, area and phone matching.
 - `test/flow.test.ts` — the five questions, the out-of-area branch, cancelling, the emergency jump,
