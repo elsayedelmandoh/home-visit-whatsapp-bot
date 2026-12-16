@@ -11,7 +11,7 @@ One account, free plan. Worker, D1 and the cron all live on it.
 ```bash
 npx wrangler login                       # or export CLOUDFLARE_API_TOKEN=...
 npx wrangler d1 create home-visit-bot    # copy database_id into wrangler.toml
-npx wrangler d1 execute home-visit-bot --remote --file=./migrations/0001_init.sql
+npm run db:remote          # applies 0001_init.sql then 0002_calendar.sql
 ```
 
 ## 3. Worker

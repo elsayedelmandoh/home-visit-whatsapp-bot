@@ -35,7 +35,10 @@ export const demoEnv = {
   SIM_KEY: 'demo',
   PROVIDER_WA_ID: NUMBERS.provider,
   BOT_WA_NUMBER: NUMBERS.bot,
-  BOT_NAME: 'مساعد الزيارات المنزلية',
+  BOT_NAME: 'مساعد مقدمة الخدمة',
   REMINDERS_ENABLED: 'false',
   LOG_BODIES: 'full',
+  // The demo has no Google credentials: the bot's own visit table is the calendar,
+  // so a double booking is still refused, it just knows only its own visits.
+  CALENDAR_MODE: 'local',
 };

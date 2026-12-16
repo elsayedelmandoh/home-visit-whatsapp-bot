@@ -65,6 +65,38 @@ export async function markRead(env: WaEnv, messageId: string): Promise<void> {
   }
 }
 
+/**
+ * A voice note arrives as an id, not as audio. Resolving it takes two hops: the
+ * id becomes a short-lived url, and that url answers with the bytes.
+ *
+ * Nothing is stored: the bytes go straight to the transcriber and are dropped.
+ * The size cap is the free plan's: WhatsApp itself allows 16 MB, and no voice
+ * note a patient sends a home-visit provider is close to that.
+ */
+export async function downloadMedia(
+  env: WaEnv,
+  mediaId: string,
+  options: { maxBytes?: number; fetchImpl?: typeof fetch } = {},
+): Promise<{ bytes: Uint8Array; mimeType: string }> {
+  const maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
+  const doFetch = options.fetchImpl ?? fetch;
+  const headers = { authorization: `Bearer ${env.WHATSAPP_TOKEN}` };
+
+  const metaRes = await doFetch(`${GRAPH}/${mediaId}`, { headers });
+  if (!metaRes.ok) throw new Error(`media lookup failed ${metaRes.status}: ${(await metaRes.text()).slice(0, 200)}`);
+  const meta = (await metaRes.json()) as { url?: unknown; mime_type?: unknown; file_size?: unknown };
+  if (typeof meta.url !== 'string' || !meta.url) throw new Error('media lookup returned no url');
+  if (typeof meta.file_size === 'number' && meta.file_size > maxBytes) {
+    throw new Error(`media too large: ${meta.file_size} bytes`);
+  }
+
+  const res = await doFetch(meta.url, { headers });
+  if (!res.ok) throw new Error(`media download failed ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.byteLength > maxBytes) throw new Error(`media too large: ${bytes.byteLength} bytes`);
+  return { bytes, mimeType: typeof meta.mime_type === 'string' ? meta.mime_type : 'audio/ogg' };
+}
+
 /** Length-safe comparison for the verify token. */
 export function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;

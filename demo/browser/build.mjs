@@ -42,7 +42,12 @@ const withScripts = html.replace(
 if (withScripts === html) throw new Error('index.html no longer loads app.js the way the build expects');
 await writeFile(join(out, 'index.html'), withScripts);
 
-await copyFile('migrations/0001_init.sql', join(out, 'migration.sql'));
+// Every migration, in order, as one script the page can run at boot.
+const migrations = ['0001_init.sql', '0002_calendar.sql'];
+const schema = (
+  await Promise.all(migrations.map((file) => readFile(join('migrations', file), 'utf8')))
+).join('\n');
+await writeFile(join(out, 'migration.sql'), schema);
 await copyFile('node_modules/sql.js/dist/sql-wasm.js', join(out, 'sql-wasm.js'));
 
 // The WebAssembly binary ships base64-encoded inside a JS file: static hosts and

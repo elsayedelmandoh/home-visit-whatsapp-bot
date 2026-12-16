@@ -31,7 +31,9 @@ const publicDir = join(here, 'public');
 const port = Number(process.env.PORT ?? 8787);
 
 const db = new DemoD1();
-db.exec(await readFile(join(here, '..', 'migrations', '0001_init.sql'), 'utf8'));
+for (const file of ['0001_init.sql', '0002_calendar.sql']) {
+  db.exec(await readFile(join(here, '..', 'migrations', file), 'utf8'));
+}
 db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(
   'provider_config',
   JSON.stringify(providerConfig),
@@ -106,11 +108,17 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'POST' && url.pathname === '/api/send') {
       const body = await readJson(req);
-      if (!body || typeof body.text !== 'string' || !body.text.trim()) {
+      const hasText = Boolean(body && typeof body.text === 'string' && body.text.trim());
+      const hasVoice = Boolean(body && typeof body.voice === 'string' && body.voice.trim());
+      if (!body || (!hasText && !hasVoice)) {
         return sendJson(res, 400, { error: 'text is required' });
       }
       const from = typeof body.from === 'string' && body.from.trim() ? body.from.trim() : NUMBERS.patient;
-      const response = await callWorker(simRequest({ from, text: body.text, name: body.name ?? '' }));
+      // `voice` is the transcript a voice note would have produced; the demo has
+      // no audio file and no speech model, and everything after the
+      // transcription is the real handler.
+      const voice = typeof body.voice === 'string' ? body.voice : '';
+      const response = await callWorker(simRequest({ from, text: body.text, voice, name: body.name ?? '' }));
       if (!response.ok) return sendJson(res, response.status, { error: await response.text() });
       return sendJson(res, 200, await response.json());
     }
@@ -126,7 +134,7 @@ const server = http.createServer(async (req, res) => {
       }
       db.prepare('DELETE FROM settings WHERE key = ?').run('bot_paused');
       // Restart request ids too, so every demo run shows request #1.
-      db.prepare("DELETE FROM sqlite_sequence WHERE name IN ('requests', 'emergencies')").run();
+      db.prepare("DELETE FROM sqlite_sequence WHERE name IN ('requests', 'emergencies', 'visits')").run();
       return sendJson(res, 200, { reset: true });
     }
 

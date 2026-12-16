@@ -10,3 +10,11 @@ TELEGRAM_CHAT_ID=
 ALERT_TEMPLATE_NAME=
 # Enables the /dev/simulate dry-run endpoint locally. Leave empty to disable it.
 SIM_KEY=
+# Voice notes: auto | groq | workers-ai | off (auto = Groq when GROQ_API_KEY is set)
+STT_PROVIDER=auto
+STT_MODEL=
+# Calendar: auto | google | local | off
+GOOGLE_SA_JSON=
+GOOGLE_CALENDAR_ID=
+CALENDAR_MODE=auto
+VISIT_MINUTES=60
