@@ -145,7 +145,7 @@ describe('confirmWithCalendar', () => {
     expect(calendar.created[0]?.description).toContain('طلب #12');
   });
 
-  it('refuses a slot that already has an event and names it', async () => {
+  it('refuses a booked slot and says nothing about the other booking', async () => {
     const calendar = fakeCalendar([
       { start: '2026-12-17T13:30:00.000Z', end: '2026-12-17T14:30:00.000Z', summary: 'غيار على جرح — منى' },
     ]);
@@ -158,8 +158,13 @@ describe('confirmWithCalendar', () => {
     expect(calendar.created).toHaveLength(0);
     const reply = outcome.replies.join('\n');
     expect(reply).toContain('مشغول');
-    expect(reply).toContain('غيار على جرح — منى');
     expect(reply).toContain('تم 12');
+    // Nothing about the booking that is already there: no title, no name, no
+    // second time. A patient's name in this reply is the leak this guards.
+    expect(reply).not.toContain('غيار على جرح');
+    expect(reply).not.toContain('منى');
+    // The other booking starts at 13:30Z, 3:30pm in Cairo; that time is not in the reply either.
+    expect(reply).not.toContain('٣:٣٠');
   });
 
   it('does not clash with a visit that ends exactly when this one starts', async () => {

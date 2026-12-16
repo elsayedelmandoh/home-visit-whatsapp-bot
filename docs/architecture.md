@@ -111,7 +111,8 @@ existed. Details: [voice-notes.md](voice-notes.md).
 
 `src/calendar.ts` puts one interface in front of three clients: Google (service-account JWT, then the
 Calendar API), the bot's own `visits` table in D1, and off. A confirmed visit becomes one event; before
-writing, the bot reads what is already in that window and refuses a clash, naming the event that is
+writing, the bot asks that one calendar whether the window is already busy (`freeBusy`, which answers
+with intervals and no titles) and refuses a clash without saying anything about the booking that is
 there. A calendar that cannot be read or written confirms nothing, and she can still confirm without a
 time. `src/confirm.ts` owns the command parsing, the Cairo-time conversion and the outcome with the
 calendar injected, so the whole path is testable without Google. Details:

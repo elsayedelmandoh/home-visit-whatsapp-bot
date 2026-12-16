@@ -27,17 +27,19 @@ including both DST switches, and the reply reads back the way she thinks about i
 
 ## What it refuses, and why
 
-Before anything is written, the bot lists what is already in that window on her calendar:
+Before anything is written, the bot asks that one calendar whether the window is already busy, with
+`freeBusy`:
 
-- **A clash** - the slot is refused, the event that is already there is named, and she is asked for
-  another time:
-  `الميعاد الخميس، ١٧ ديسمبر في ٤:٣٠ م مشغول: حقنة عضل — محمود (الخميس، ١٧ ديسمبر في ٤:٠٠ م).`
+- **A clash** - the slot is refused, she is asked for another time, and the refusal says nothing about
+  the booking that is already there: not its title, not its time, not the patient.
+  `الميعاد الخميس، ١٧ ديسمبر في ٤:٣٠ م مشغول.` The calendar holds other people's visits and this reply
+  leaves the Worker, so `freeBusy` is used on purpose: it returns intervals, never titles.
 - **A calendar that cannot be read or written** - nothing is confirmed, because a booking that half
   happened is worse than a retry. The reply offers the escape hatch: `تم 12 150` with no time, which
   confirms the request without an event.
 
-Two things it deliberately does not treat as busy: events marked "free" in her calendar, and all-day
-entries (a birthday or a holiday reminder is not a visit). Cancelled events are ignored too.
+`freeBusy` already ignores cancelled events and events marked "free". An all-day entry on this calendar
+does block that whole day, which is the honest answer for a calendar only the bot writes to.
 
 The visit length is `VISIT_MINUTES`, default 60, clamped to 15-240.
 

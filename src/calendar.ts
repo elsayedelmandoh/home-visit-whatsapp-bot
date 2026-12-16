@@ -57,7 +57,7 @@ export interface CreatedEvent {
 
 export interface CalendarClient {
   readonly mode: 'google' | 'local' | 'off';
-  /** Every event that overlaps the window, so a clash can be named. */
+  /** Every interval that overlaps the window. Nothing about what is in it. */
   busy(startIso: string, endIso: string): Promise<BusyInterval[]>;
   create(visit: Visit): Promise<CreatedEvent>;
 }
@@ -157,35 +157,30 @@ async function accessToken(
 }
 
 /**
- * What is already in her day, from `events.list`.
+ * What is already booked in the bot's own calendar, from `freeBusy`.
  *
- * `freeBusy` would answer the same question with less data and no titles, and a
- * refusal that says only "something is there" is useless to her: she needs to
- * know which visit it is. So this reads the events themselves, keeps their
- * titles, and skips two kinds that are not visits:
- *   - cancelled events;
- *   - events marked "free" (transparency), and all-day entries, which carry a
- *     date and no time.
+ * `freeBusy` answers one question, "is this slot taken", and answers it with
+ * intervals only: no titles, no descriptions, no names. That is on purpose. The
+ * bot used to read the events themselves so a refusal could name the visit that
+ * was there, which put a patient's name inside a reply the bot could send to
+ * someone else. The calendar the bot writes to is now its own, and a refusal
+ * says only that the slot is taken.
+ *
+ * An unreadable calendar comes back from `freeBusy` as an error inside a 200,
+ * not as a failed request, so that case is raised: a calendar that cannot be
+ * read has to stop the booking instead of looking like a free slot.
  */
-export function busyFromEvents(payload: unknown): BusyInterval[] {
+export function busyFromFreeBusy(payload: unknown, calendarId: string): BusyInterval[] {
   const body = payload as {
-    items?: Array<{
-      status?: string;
-      summary?: string;
-      transparency?: string;
-      start?: { dateTime?: string; date?: string };
-      end?: { dateTime?: string; date?: string };
-    }>;
+    calendars?: Record<string, { busy?: Array<{ start?: string; end?: string }>; errors?: unknown[] }>;
   };
-  const items = body?.items ?? [];
-  return items
-    .filter((item) => item.status !== 'cancelled' && item.transparency !== 'transparent')
-    .map((item) => {
-      const start = item.start?.dateTime;
-      const end = item.end?.dateTime;
-      if (!start || !end) return null;
-      return { start, end, ...(item.summary ? { summary: item.summary } : {}) };
-    })
+  const entry = body?.calendars?.[calendarId];
+  if (!entry) return [];
+  if (Array.isArray(entry.errors) && entry.errors.length > 0) {
+    throw new Error('freeBusy: the calendar could not be read');
+  }
+  return (entry.busy ?? [])
+    .map((slot) => (slot.start && slot.end ? { start: slot.start, end: slot.end } : null))
     .filter((slot): slot is BusyInterval => slot !== null);
 }
 
@@ -239,18 +234,13 @@ export class GoogleCalendar implements CalendarClient {
 
   async busy(startIso: string, endIso: string): Promise<BusyInterval[]> {
     const token = await this.auth();
-    const query = new URLSearchParams({
-      timeMin: startIso,
-      timeMax: endIso,
-      singleEvents: 'true',
-      orderBy: 'startTime',
-      maxResults: '20',
+    const res = await this.fetchImpl(`${API}/freeBusy`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ timeMin: startIso, timeMax: endIso, items: [{ id: this.calendarId }] }),
     });
-    const res = await this.fetchImpl(`${API}/calendars/${encodeURIComponent(this.calendarId)}/events?${query}`, {
-      headers: { authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) throw new Error(`events.list ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    return busyFromEvents(await res.json());
+    if (!res.ok) throw new Error(`freeBusy ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    return busyFromFreeBusy(await res.json(), this.calendarId);
   }
 
   async create(visit: Visit): Promise<CreatedEvent> {

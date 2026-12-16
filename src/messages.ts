@@ -138,10 +138,16 @@ export const messages = {
     );
   },
 
-  /** The slot she asked for already has an event. */
-  slotBusy(id: number, label: string, conflict: string): string {
+  /**
+   * The slot she asked for is already taken.
+   *
+   * Deliberately says nothing about what is in it: no title, no other time, no
+   * patient. The calendar holds other people's visits, and this reply leaves the
+   * Worker.
+   */
+  slotBusy(id: number, label: string): string {
     return line(
-      `الميعاد ${label} مشغول: ${conflict}.`,
+      `الميعاد ${label} مشغول.`,
       'مش هسجل زيارتين في نفس الوقت.',
       `ابعتلي ميعاد تاني بنفس الشكل، مثال: "تم ${id} 150 18/12 10:00"`,
     );

@@ -198,9 +198,10 @@ export interface ConfirmOutcome {
  * is testable without Google, D1 or a network.
  *
  * The rules, in order: no time means confirm and stop; the calendar is checked
- * before anything is written; a slot with an event is refused with that event
- * named; a calendar that cannot be read or written confirms nothing, because a
- * half-done booking is worse than a retry.
+ * before anything is written; a slot that is already booked is refused, and the
+ * refusal says only that, with nothing about the other booking in it; a calendar
+ * that cannot be read or written confirms nothing, because a half-done booking
+ * is worse than a retry.
  */
 export async function confirmWithCalendar(
   command: ConfirmCommand,
@@ -217,9 +218,9 @@ export async function confirmWithCalendar(
 
   const clash = busy.find((slot) => overlaps(visit.startIso, endIso, slot.start, slot.end));
   if (clash) {
-    const when = formatVisitLabel(clash.start, ctx.config.timezone);
-    const conflict = clash.summary ? `${clash.summary} (${when})` : `في زيارة تانية (${when})`;
-    return { replies: [messages.slotBusy(id, visit.label, conflict)], confirm: false };
+    // Nothing about the other booking goes into the reply: not its title, not
+    // its time, not the fact that it is a visit. The slot is taken, that is all.
+    return { replies: [messages.slotBusy(id, visit.label)], confirm: false };
   }
 
   const request = ctx.request;

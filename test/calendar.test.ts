@@ -5,7 +5,7 @@ import {
   base64url,
   buildEventBody,
   buildJwtClaims,
-  busyFromEvents,
+  busyFromFreeBusy,
   calendarFor,
   overlaps,
   parseServiceAccount,
@@ -98,37 +98,46 @@ describe('jwt', () => {
   });
 });
 
-describe('reading her day', () => {
-  it('keeps the events with a time and their titles', () => {
+describe('reading the day', () => {
+  it('keeps the busy intervals and nothing else', () => {
     const payload = {
-      items: [
-        {
-          status: 'confirmed',
-          summary: 'غيار على جرح — منى',
-          start: { dateTime: '2026-12-17T14:00:00+02:00' },
-          end: { dateTime: '2026-12-17T15:00:00+02:00' },
-        },
-      ],
+      calendars: {
+        'cal-1': { busy: [{ start: '2026-12-17T14:00:00+02:00', end: '2026-12-17T15:00:00+02:00' }] },
+      },
     };
-    expect(busyFromEvents(payload)).toEqual([
-      { start: '2026-12-17T14:00:00+02:00', end: '2026-12-17T15:00:00+02:00', summary: 'غيار على جرح — منى' },
+    expect(busyFromFreeBusy(payload, 'cal-1')).toEqual([
+      { start: '2026-12-17T14:00:00+02:00', end: '2026-12-17T15:00:00+02:00' },
     ]);
   });
 
-  it('skips cancelled events, events marked free and all-day entries', () => {
+  it('never carries a title, a description or a name', () => {
     const payload = {
-      items: [
-        { status: 'cancelled', start: { dateTime: '2026-12-17T10:00:00Z' }, end: { dateTime: '2026-12-17T11:00:00Z' } },
-        { transparency: 'transparent', start: { dateTime: '2026-12-17T10:00:00Z' }, end: { dateTime: '2026-12-17T11:00:00Z' } },
-        { summary: 'عيد', start: { date: '2026-12-17' }, end: { date: '2026-12-18' } },
-      ],
+      calendars: {
+        'cal-1': {
+          busy: [
+            {
+              start: '2026-12-17T14:00:00+02:00',
+              end: '2026-12-17T15:00:00+02:00',
+              summary: 'غيار على جرح — منى',
+              description: 'طلب #7',
+            },
+          ],
+        },
+      },
     };
-    expect(busyFromEvents(payload)).toEqual([]);
+    const busy = busyFromFreeBusy(payload, 'cal-1');
+    expect(Object.keys(busy[0] ?? {}).sort()).toEqual(['end', 'start']);
+    expect(JSON.stringify(busy)).not.toContain('منى');
+  });
+
+  it('treats an unreadable calendar as a failure, not as a free slot', () => {
+    const payload = { calendars: { 'cal-1': { errors: [{ domain: 'global', reason: 'notFound' }] } } };
+    expect(() => busyFromFreeBusy(payload, 'cal-1')).toThrow(/could not be read/);
   });
 
   it('survives an empty or broken answer', () => {
-    expect(busyFromEvents({})).toEqual([]);
-    expect(busyFromEvents(null)).toEqual([]);
+    expect(busyFromFreeBusy({}, 'cal-1')).toEqual([]);
+    expect(busyFromFreeBusy(null, 'cal-1')).toEqual([]);
   });
 });
 
@@ -172,10 +181,13 @@ describe('GoogleCalendar', () => {
         expect(String(init?.body)).toContain('grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer');
         return jsonResponse({ access_token: 'token-1', expires_in: 3600 });
       }
-      if (String(url).includes('/events?')) {
+      if (String(url).includes('/freeBusy')) {
+        expect(init?.method).toBe('POST');
         expect(init?.headers).toMatchObject({ authorization: 'Bearer token-1' });
-        expect(String(url)).toContain('timeMin=2026-12-17T14%3A00%3A00.000Z');
-        return jsonResponse({ items: [] });
+        const sent = JSON.parse(String(init?.body)) as { timeMin: string; items: Array<{ id: string }> };
+        expect(sent.timeMin).toBe('2026-12-17T14:00:00.000Z');
+        expect(sent.items).toEqual([{ id: 'cal-1' }]);
+        return jsonResponse({ calendars: { 'cal-1': { busy: [] } } });
       }
       return jsonResponse({ id: 'evt-9', htmlLink: 'https://calendar.example/evt-9' });
     }) as unknown as typeof fetch;
@@ -184,7 +196,7 @@ describe('GoogleCalendar', () => {
     expect(await calendar.busy(visit.startIso, visit.endIso)).toEqual([]);
     expect(await calendar.create(visit)).toEqual({ id: 'evt-9', htmlLink: 'https://calendar.example/evt-9' });
     expect(calls).toHaveLength(3);
-    expect(calls[1]).toContain('/events?');
+    expect(calls[1]).toContain('/freeBusy');
     expect(calls[2]).toContain('/calendars/cal-1/events');
   });
 
@@ -196,7 +208,7 @@ describe('GoogleCalendar', () => {
       if (String(url).includes('oauth2')) {
         return Promise.resolve(jsonResponse({ access_token: 'token-1', expires_in: 3600 }));
       }
-      return Promise.resolve(jsonResponse({ items: [] }));
+      return Promise.resolve(jsonResponse({ calendars: { 'cal-3': { busy: [] } } }));
     } as unknown as typeof fetch;
 
     const calendar = new GoogleCalendar({ clientEmail: 'bot@example.com', privateKey: pem }, 'cal-3', strictFetch);

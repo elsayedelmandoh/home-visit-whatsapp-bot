@@ -23,7 +23,8 @@ npm run typecheck
   with its size cap.
 - `test/confirm.test.ts` (20): the `تم` command with and without a time, Arabic-Indic digits, the year
   rollover, Cairo time in July and December (both DST sides), and every calendar outcome: free slot,
-  clash named, calendar unreadable, event creation refused, calendar off.
+  clash refused with nothing about the other booking in the reply, calendar unreadable, event creation
+  refused, calendar off.
 - `test/calendar.test.ts` (20): service-account parsing, the JWT claims and its RS256 signature (checked
   against the public key), reading her day, the event body, overlap edges, the Google client over a fake
   `fetch`, that `fetch` is called without a receiver (workerd rejects a method call with "Illegal
